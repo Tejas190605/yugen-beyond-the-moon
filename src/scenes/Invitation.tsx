@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { StandingSora } from "../art/Sora";
 import { Starfield } from "../art/Starfield";
+import { CinematicVideoStage } from "../components/CinematicVideoStage";
+import { cinematicClips } from "../config/cinematic";
 import { Plate } from "../components/Plate";
 import { release } from "../config/release";
 import { mountScrub } from "../lib/gsap";
@@ -129,7 +131,16 @@ export function Invitation() {
     >
       <div className="stage stage-invite">
         <div className="plate-invite" style={{ position: "absolute", inset: 0 }}>
-          <Plate src={release.scenes.invitation} priority />
+          {release.scenes.invitation ? (
+            <CinematicVideoStage
+              clip={cinematicClips["01-invitation-idle"]}
+              triggerRef={rootRef}
+              objectPosition="42% 50%"
+              priority
+            />
+          ) : (
+            <Plate src={release.scenes.invitation} priority />
+          )}
         </div>
         {release.scenes.invitation ? null : (
           <>
