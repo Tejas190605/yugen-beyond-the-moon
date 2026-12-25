@@ -80,14 +80,23 @@ export const release: ReleaseConfig = {
   holdLine: "The screening room opens in the next sequence.",
   attribution:
     "An original concept by Tejas Sawant. Not a production of The Moon Devs.",
-  coverArt: null,
+  coverArt: "/assets/scenes/scene-01-invitation.webp",
   poster: null,
   trailerUrl: null,
   audioUrl: null,
   scenes: {
-    invitation: null,
-    station: null,
-    carriage: null,
+    invitation: {
+      desktop: "/assets/scenes/scene-01-invitation.webp",
+      mobile: null,
+    },
+    station: {
+      desktop: "/assets/scenes/scene-02-station.webp",
+      mobile: null,
+    },
+    carriage: {
+      desktop: "/assets/scenes/scene-03-carriage.webp",
+      mobile: null,
+    },
     underwater: null,
     sakura: null,
     islands: null,
@@ -105,7 +114,7 @@ export const release: ReleaseConfig = {
     title: "YŪGEN — Beyond the Moon",
     description:
       "An original fictional anime short-film concept about Sora and the phantom train Tsukikage.",
-    image: null,
+    image: "/assets/scenes/scene-01-invitation.webp",
   },
   theme: {
     invitation: "#0c1430",

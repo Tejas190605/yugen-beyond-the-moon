@@ -105,11 +105,15 @@ export function Invitation() {
     const root = rootRef.current;
     if (!root) return;
     return mountScrub(root, (tl) => {
-      tl.to(".moon", { scale: 1.08, y: -18, duration: 1 }, 0);
-      tl.to(".ridge-back", { y: -28, duration: 1 }, 0);
-      tl.to(".reeds-left", { xPercent: -18, duration: 1 }, 0);
-      tl.to(".reeds-right", { xPercent: 18, duration: 1 }, 0);
-      tl.to(".invite-copy", { y: -64, opacity: 0, duration: 0.75 }, 0.2);
+      if (release.scenes.invitation) {
+        tl.to(".plate-invite", { scale: 1.09, yPercent: -2.5, duration: 1 }, 0);
+      } else {
+        tl.to(".moon", { scale: 1.08, y: -18, duration: 1 }, 0);
+        tl.to(".ridge-back", { y: -28, duration: 1 }, 0);
+        tl.to(".reeds-left", { xPercent: -18, duration: 1 }, 0);
+        tl.to(".reeds-right", { xPercent: 18, duration: 1 }, 0);
+      }
+      tl.to(".invite-copy", { y: -56, opacity: 0, duration: 0.72 }, 0.2);
       tl.to(".warm-rise", { opacity: 1, duration: 0.55 }, 0.4);
     });
   }, []);
@@ -124,16 +128,29 @@ export function Invitation() {
       aria-label="The Invitation. A moonlit meadow, railway tracks, and Sora waiting with a lantern."
     >
       <div className="stage stage-invite">
-        <Starfield density={130} />
-        <Plate src={release.scenes.invitation} priority />
-        {release.scenes.invitation ? null : <InvitationLandscape />}
-        <div className="moon" aria-hidden="true">
-          <span className="halo" />
-          <span className="disc" />
+        <div className="plate-invite" style={{ position: "absolute", inset: 0 }}>
+          <Plate src={release.scenes.invitation} priority />
         </div>
-        <span className="cloud cloud-a" aria-hidden="true" />
-        <span className="cloud cloud-b" aria-hidden="true" />
-        <span className="cloud cloud-c" aria-hidden="true" />
+        {release.scenes.invitation ? null : (
+          <>
+            <Starfield density={130} />
+            <InvitationLandscape />
+            <div className="moon" aria-hidden="true">
+              <span className="halo" />
+              <span className="disc" />
+            </div>
+            <span className="cloud cloud-a" aria-hidden="true" />
+            <span className="cloud cloud-b" aria-hidden="true" />
+            <span className="cloud cloud-c" aria-hidden="true" />
+            <StandingSora className="sora-standing" />
+            <div className="reeds-left">
+              <Reeds className="reeds" />
+            </div>
+            <div className="reeds-right">
+              <Reeds className="reeds reeds-flip" />
+            </div>
+          </>
+        )}
         <span className="shoot" aria-hidden="true" />
         {FIREFLIES.map((fly) => (
           <span
@@ -143,13 +160,6 @@ export function Invitation() {
             aria-hidden="true"
           />
         ))}
-        {release.scenes.invitation ? null : <StandingSora className="sora-standing" />}
-        <div className="reeds-left">
-          <Reeds className="reeds" />
-        </div>
-        <div className="reeds-right">
-          <Reeds className="reeds reeds-flip" />
-        </div>
         <div className="warm-rise" aria-hidden="true" />
         <p className="epigraph">月影 · No. 09</p>
         <div className="invite-copy">

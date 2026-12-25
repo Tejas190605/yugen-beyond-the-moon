@@ -170,7 +170,10 @@ a { color: inherit; }
   height: 100%;
 }
 
-.plate { object-fit: cover; object-position: center 62%; }
+.plate { object-fit: cover; object-position: center 45%; }
+.plate-invite .plate { object-position: 42% 50%; }
+.plate-station .plate { object-position: 46% 52%; }
+.plate-carriage .plate { object-position: 62% 36%; }
 
 .landscape { z-index: 1; }
 
@@ -322,9 +325,9 @@ a { color: inherit; }
 .invite-copy {
   position: absolute;
   z-index: 8;
-  left: 6vw;
-  top: 18%;
-  width: min(46rem, 78vw);
+  left: 4.5vw;
+  top: 10.5%;
+  width: min(36rem, 62vw);
 }
 
 .kicker {
@@ -343,18 +346,18 @@ a { color: inherit; }
 }
 
 .display {
-  margin-top: 0.15rem;
+  margin-top: 0.35rem;
   font-family: var(--serif);
   font-weight: 500;
-  font-size: clamp(4.4rem, 11vw, 8.6rem);
-  line-height: 0.82;
-  letter-spacing: 0.12em;
-  text-shadow: 0 10px 40px rgba(8, 12, 28, 0.45);
+  font-size: clamp(3.1rem, 7.2vw, 6.2rem);
+  line-height: 1.02;
+  letter-spacing: 0.14em;
+  text-shadow: 0 10px 40px rgba(8, 12, 28, 0.52);
 }
 
 .whisper {
-  margin-top: 0.9rem;
-  font-size: 0.95rem;
+  margin-top: 0.65rem;
+  font-size: 0.86rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--moon-dim);
@@ -449,21 +452,14 @@ a { color: inherit; }
 
 .portal-interior {
   inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 42%, rgba(255, 207, 135, 0.38), transparent 42%),
-    linear-gradient(180deg, #6a4636, #2a1a16 70%);
+  background: url('/assets/scenes/scene-03-carriage.webp') 62% 36% / cover no-repeat;
 }
 
 .portal-interior::after {
   content: "";
   position: absolute;
-  left: 16%;
-  right: 16%;
-  top: 10%;
-  height: 48%;
-  border-radius: 90px 90px 8px 8px;
-  background: linear-gradient(#243056, #d7a27c);
-  box-shadow: 0 0 0 7px #e6c98a;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(255, 207, 135, 0.16), rgba(14, 10, 14, 0.34));
 }
 
 .door {
@@ -725,7 +721,14 @@ a { color: inherit; }
 
   .display { letter-spacing: 0.08em; }
 
-  .invite-copy { left: 1.15rem; right: 1.15rem; width: auto; top: 15%; }
+  .plate-invite .plate { object-position: 36% 42%; }
+  .plate-station .plate { object-position: 18% 50%; }
+  .plate-carriage .plate { object-position: 64% 34%; }
+
+  .invite-copy { left: 1.15rem; right: 1.15rem; width: auto; top: 8.5%; }
+  .display { font-size: clamp(2.6rem, 13vw, 3.6rem); }
+  .whisper { margin-top: 0.4rem; font-size: 0.72rem; }
+  .watch-shortcut { margin-top: 0.35rem; min-height: 36px; font-size: 0.7rem; }
 
   .moon { width: 36vw; right: 6%; top: 34%; }
   .moon-far { width: 28vw; right: 4%; top: 8%; }

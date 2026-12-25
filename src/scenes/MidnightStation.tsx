@@ -72,9 +72,13 @@ export function MidnightStation() {
     const root = rootRef.current;
     if (!root) return;
     return mountScrub(root, (tl) => {
-      tl.fromTo(".train", { xPercent: -118 }, { xPercent: 0, duration: 0.5 }, 0);
-      tl.fromTo(".portal", { autoAlpha: 0, scale: 0.34 }, { autoAlpha: 1, scale: 0.42, duration: 0.1 }, 0.42);
-      tl.to(".portal", { scale: 2.75, duration: 0.46 }, 0.52);
+      if (release.scenes.station) {
+        tl.fromTo(".plate-station", { scale: 1.0, xPercent: 0 }, { scale: 1.1, xPercent: -2, duration: 0.56 }, 0);
+      } else {
+        tl.fromTo(".train", { xPercent: -118 }, { xPercent: 0, duration: 0.5 }, 0);
+      }
+      tl.fromTo(".portal", { autoAlpha: 0, scale: 0.34 }, { autoAlpha: 1, scale: 0.42, duration: 0.1 }, 0.44);
+      tl.to(".portal", { scale: 2.9, duration: 0.46 }, 0.54);
       tl.to(".door-left", { xPercent: -125, duration: 0.4 }, 0.58);
       tl.to(".door-right", { xPercent: 125, duration: 0.4 }, 0.58);
     });
@@ -89,25 +93,31 @@ export function MidnightStation() {
       aria-label="Midnight Station. A lantern-lit platform as the phantom train arrives and its doors open."
     >
       <div className="stage stage-station">
-        <Starfield density={70} />
-        <div className="moon moon-far" aria-hidden="true">
-          <span className="halo" />
-          <span className="disc" />
+        <div className="plate-station" style={{ position: "absolute", inset: 0 }}>
+          <Plate src={release.scenes.station} />
         </div>
-        <Plate src={release.scenes.station} />
-        {release.scenes.station ? null : <StationArt />}
+        {release.scenes.station ? null : (
+          <>
+            <Starfield density={70} />
+            <div className="moon moon-far" aria-hidden="true">
+              <span className="halo" />
+              <span className="disc" />
+            </div>
+            <StationArt />
+            {LANTERNS.map((lantern, index) => (
+              <span
+                key={lantern.left}
+                className="lantern"
+                style={{ left: lantern.left, top: lantern.top, animationDelay: `${index * -0.45}s` }}
+                aria-hidden="true"
+              />
+            ))}
+            <div className="train">
+              <Train />
+            </div>
+          </>
+        )}
         <div className="mist" aria-hidden="true" />
-        {LANTERNS.map((lantern, index) => (
-          <span
-            key={lantern.left}
-            className="lantern"
-            style={{ left: lantern.left, top: lantern.top, animationDelay: `${index * -0.45}s` }}
-            aria-hidden="true"
-          />
-        ))}
-        <div className="train">
-          <Train />
-        </div>
         <div className="portal" aria-hidden="true">
           <div className="portal-interior" />
           <div className="door door-left">
