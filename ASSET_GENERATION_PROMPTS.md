@@ -4,7 +4,7 @@ Generate these assets in order: both reference sheets first, then the three envi
 
 ## Deliverables and paths
 
-**Total: 30 image files** — 2 master references, 6 opaque environment/window-view plates, and 22 scene layers (20 transparent PNGs and 2 opaque window-view WebPs). Mobile variants are separate, intentionally recomposed images, not desktop crops.
+**Total: 30 image files** — 2 master references, 6 opaque scene backplates, 20 transparent PNG layers, and 2 opaque window-view WebPs. Mobile variants are separate, intentionally recomposed images, not desktop crops.
 
 ### Master reference sheets — generate these first
 
