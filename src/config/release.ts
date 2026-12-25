@@ -97,10 +97,22 @@ export const release: ReleaseConfig = {
       desktop: "/assets/scenes/scene-03-carriage.webp",
       mobile: null,
     },
-    underwater: null,
-    sakura: null,
-    islands: null,
-    observatory: null,
+    underwater: {
+      desktop: "/assets/scenes/scene-04a-underwater.webp",
+      mobile: null,
+    },
+    sakura: {
+      desktop: "/assets/scenes/scene-04b-sakura.webp",
+      mobile: null,
+    },
+    islands: {
+      desktop: "/assets/scenes/scene-04c-islands.webp",
+      mobile: null,
+    },
+    observatory: {
+      desktop: "/assets/scenes/scene-05-observatory.webp",
+      mobile: null,
+    },
     premiere: null,
     soundtrack: null,
     sunrise: null,

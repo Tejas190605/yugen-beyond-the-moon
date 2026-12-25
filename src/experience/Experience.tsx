@@ -3,7 +3,9 @@ import { Chrome } from "../components/Chrome";
 import { ScrollTrigger } from "../lib/gsap";
 import { Invitation } from "../scenes/Invitation";
 import { MidnightStation } from "../scenes/MidnightStation";
-import { Traveller } from "../scenes/Traveller";
+import { PremiereHold, Traveller } from "../scenes/Traveller";
+import { WorldsBetween } from "../scenes/WorldsBetween";
+import { BeyondTheMoon } from "../scenes/BeyondTheMoon";
 
 export function Experience() {
   useEffect(() => {
@@ -23,6 +25,9 @@ export function Experience() {
         <Invitation />
         <MidnightStation />
         <Traveller />
+        <WorldsBetween />
+        <BeyondTheMoon />
+        <PremiereHold />
       </main>
     </>
   );

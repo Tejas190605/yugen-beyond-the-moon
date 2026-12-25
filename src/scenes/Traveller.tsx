@@ -80,37 +80,40 @@ export function Traveller() {
   }, []);
 
   return (
-    <>
-      <section
-        ref={rootRef}
-        className="scene scene-carriage"
-        data-scene="03"
-        data-art={release.scenes.carriage ? "plate" : "procedural-stand-in"}
-        aria-label="The Traveller. Inside the warm carriage, with the night moving past the window."
-      >
-        <CarriageWorld>
-          <div className="carriage-copy">
-            {release.carriageLines.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
-        </CarriageWorld>
-      </section>
-      <section
-        id="premiere"
-        className="scene scene-hold"
-        tabIndex={-1}
-        data-scene="03-hold"
-        aria-label="The premiere continues after this sequence."
-      >
-        <CarriageWorld>
-          <div className="carriage-copy hold-copy">
-            <p className="hold-kicker">{filmLabel()}</p>
-            <p className="hold-line">{release.holdLine}</p>
-            <p className="attribution">{release.attribution}</p>
-          </div>
-        </CarriageWorld>
-      </section>
-    </>
+    <section
+      ref={rootRef}
+      className="scene scene-carriage"
+      data-scene="03"
+      data-art={release.scenes.carriage ? "plate" : "procedural-stand-in"}
+      aria-label="The Traveller. Inside the warm carriage, with the night moving past the window."
+    >
+      <CarriageWorld>
+        <div className="carriage-copy">
+          {release.carriageLines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      </CarriageWorld>
+    </section>
+  );
+}
+
+export function PremiereHold() {
+  return (
+    <section
+      id="premiere"
+      className="scene scene-hold"
+      tabIndex={-1}
+      data-scene="06-hold"
+      aria-label="The premiere continues after this sequence."
+    >
+      <div className="stage stage-observatory-hold" style={{ position: "relative", background: "linear-gradient(180deg, #10102b 0%, #1a1626 100%)", display: "flex", alignItems: "center" }}>
+        <div className="carriage-copy hold-copy" style={{ position: "relative", bottom: "auto", left: "auto", margin: "0 auto", textAlign: "center" }}>
+          <p className="hold-kicker">{filmLabel()}</p>
+          <p className="hold-line">{release.holdLine}</p>
+          <p className="attribution" style={{ margin: "1rem auto 0" }}>{release.attribution}</p>
+        </div>
+      </div>
+    </section>
   );
 }
