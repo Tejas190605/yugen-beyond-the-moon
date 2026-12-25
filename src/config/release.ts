@@ -33,11 +33,17 @@ export type ReleaseConfig = {
   whisper: string;
   carriageLines: readonly [string, string];
   holdLine: string;
+  closingLine: string;
   attribution: string;
   coverArt: string | null;
   poster: string | null;
+  posterDownload: string | null;
   trailerUrl: string | null;
+  trailerLabel: string;
   audioUrl: string | null;
+  audioWaveformUrl: string | null;
+  soundtrackTitle: string;
+  soundtrackSubtitle: string;
   scenes: Record<ReleaseScene, SceneArtwork | null>;
   credits: readonly ReleaseCredit[];
   links: readonly ReleaseLink[];
@@ -77,13 +83,20 @@ export const release: ReleaseConfig = {
     "A train that runs only beneath a full moon.",
     "Every window opens onto a memory left behind.",
   ],
-  holdLine: "The screening room opens in the next sequence.",
+  holdLine: "The screening room opens beneath the rings.",
+  closingLine:
+    "Not every journey takes us somewhere new. Some bring us home.",
   attribution:
-    "An original concept by Tejas Sawant. Not a production of The Moon Devs.",
+    "An original fictional concept by Tejas Sawant. Not a production of The Moon Devs.",
   coverArt: "/assets/scenes/scene-01-invitation.webp",
-  poster: null,
-  trailerUrl: null,
-  audioUrl: null,
+  poster: "/assets/scenes/scene-06-poster.webp",
+  posterDownload: "/assets/scenes/yugen-poster.jpg",
+  trailerUrl: "/assets/video/yugen-teaser.mp4",
+  trailerLabel: "Animated Concept Teaser · 0:48",
+  audioUrl: "/assets/audio/yugen-score.mp3",
+  audioWaveformUrl: "/assets/audio/yugen-waveform.json",
+  soundtrackTitle: "Echoes of the Journey",
+  soundtrackSubtitle: "Original Procedural Instrumental · D♭ Major · 0:48",
   scenes: {
     invitation: {
       desktop: "/assets/scenes/scene-01-invitation.webp",
@@ -113,19 +126,31 @@ export const release: ReleaseConfig = {
       desktop: "/assets/scenes/scene-05-observatory.webp",
       mobile: null,
     },
-    premiere: null,
-    soundtrack: null,
-    sunrise: null,
+    premiere: {
+      desktop: "/assets/scenes/scene-06-cinema.webp",
+      mobile: null,
+    },
+    soundtrack: {
+      desktop: "/assets/scenes/scene-07-album.webp",
+      mobile: null,
+    },
+    sunrise: {
+      desktop: "/assets/scenes/scene-08-sunrise.webp",
+      mobile: null,
+    },
   },
   credits: [
-    { role: "Concept & experience", name: "Tejas Sawant" },
-    { role: "Film & music", name: "Fictional concept" },
+    { role: "Concept & Direction", name: "Tejas Sawant" },
+    { role: "Concept Artwork", name: "AI-Assisted Illustration" },
+    { role: "Concept Teaser", name: "Animated Stills · 0:48" },
+    { role: "Original Score", name: "Procedural Instrumental · 0:48" },
+    { role: "Experience Design", name: "Lunar Frame" },
   ],
   links: [],
   social: {
     title: "YŪGEN — Beyond the Moon",
     description:
-      "An original fictional anime short-film concept about Sora and the phantom train Tsukikage.",
+      "An original fictional anime short-film concept release about Sora and the phantom train Tsukikage.",
     image: "/assets/scenes/scene-01-invitation.webp",
   },
   theme: {
@@ -136,8 +161,8 @@ export const release: ReleaseConfig = {
     sakura: "#2e1942",
     islands: "#2b3b75",
     observatory: "#10102b",
-    premiere: "#1a1626",
-    soundtrack: "#231926",
+    premiere: "#131326",
+    soundtrack: "#1f151d",
     sunrise: "#f6d6b8",
   },
   film: {
