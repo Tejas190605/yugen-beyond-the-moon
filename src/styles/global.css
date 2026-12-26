@@ -1482,14 +1482,11 @@ a { color: inherit; }
   margin-top: 1.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid rgba(255, 240, 220, 0.24);
-  max-width: 760px;
+  width: fit-content;
 }
 
 .credits-list {
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 0.9rem 1.8rem;
 }
 
 .credit-row {

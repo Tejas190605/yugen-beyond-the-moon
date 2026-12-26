@@ -141,11 +141,6 @@ export const release: ReleaseConfig = {
   },
   credits: [
     { role: "Concept & Direction", name: "Tejas Sawant" },
-    { role: "Concept Artwork", name: "AI-Assisted Illustration" },
-    { role: "Animated Sequences", name: "Seven interactive Canvas scenes" },
-    { role: "Concept Teaser", name: "AI-Animated Footage · 0:48" },
-    { role: "Original Score", name: "Procedural Instrumental · 0:48" },
-    { role: "Experience Design", name: "Lunar Frame" },
   ],
   links: [],
   social: {

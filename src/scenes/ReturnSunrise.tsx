@@ -96,7 +96,6 @@ export function ReturnSunrise() {
               </div>
             ))}
           </dl>
-          <p className="return-attribution">{release.attribution}</p>
         </footer>
       </div>
     </section>
