@@ -6,14 +6,52 @@
   background: var(--indigo-deep);
 }
 
-.film-canvas {
+/* Disable film grain overlay so crisp native 1280x720 artwork stays razor-sharp */
+body::before {
+  display: none;
+}
+
+.cinema-stage {
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100vh;
   z-index: 0;
-  display: block;
+  overflow: hidden;
+  background: #090e1c;
   pointer-events: none;
+}
+
+.cinema-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: opacity;
+}
+
+.cinema-poster,
+.cinema-video-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-video-layer {
+  transition: opacity 0.28s ease;
+  transform: translateZ(0);
+}
+
+.cinema-release-veil {
+  position: absolute;
+  inset: 0;
+  background: #090e1c;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
 }
 
 /* Opening loader — soft, fast, skippable */
@@ -211,11 +249,11 @@
   transform: translateX(0);
 }
 
-/* Scroll-driven film track */
+/* Scroll-driven film track — generous pacing for silky 24fps bidirectional scrubbing */
 .film-journey {
   position: relative;
   z-index: 2;
-  height: calc(7 * 135vh);
+  height: calc(7 * 170vh);
 }
 
 .film-stage-sticky {
@@ -325,14 +363,35 @@
   color: rgba(244, 241, 255, 0.65);
 }
 
-/* Minimal chapter caption anchored lower-left */
+/* Minimal chapter caption anchored lower-left with localized readability scrim */
 .film-chapter-overlay {
   position: absolute;
   left: clamp(1.25rem, 5vw, 4.5rem);
-  bottom: clamp(2rem, 7vh, 4.5rem);
-  max-width: min(520px, 84vw);
-  transition: opacity 0.18s linear;
-  text-shadow: 0 3px 22px rgba(5, 8, 18, 0.92);
+  bottom: clamp(1.8rem, 6vh, 4rem);
+  max-width: min(560px, 86vw);
+  transition: opacity 0.2s ease;
+}
+
+.film-chapter-scrim {
+  padding: 0.9rem 1.2rem 1rem;
+  border-left: 2px solid rgba(244, 184, 96, 0.72);
+  background: linear-gradient(
+    90deg,
+    rgba(7, 11, 24, 0.74) 0%,
+    rgba(7, 11, 24, 0.42) 72%,
+    rgba(7, 11, 24, 0) 100%
+  );
+  border-radius: 0 8px 8px 0;
+  text-shadow: 0 2px 14px rgba(5, 8, 18, 0.92);
+}
+
+.film-chapter-overlay.is-dawn .film-chapter-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(28, 19, 14, 0.7) 0%,
+    rgba(28, 19, 14, 0.36) 72%,
+    rgba(28, 19, 14, 0) 100%
+  );
 }
 
 .film-chapter-tag {

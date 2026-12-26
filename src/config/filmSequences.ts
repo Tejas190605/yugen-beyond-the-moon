@@ -1,61 +1,43 @@
-export type ParticleKind =
-  | "fireflies"
-  | "dust"
-  | "bubbles"
-  | "petals"
-  | "cloudmotes"
-  | "stars"
-  | "dawn";
-
 export type FilmSequence = {
   id: string;
   chapter: string;
   title: string;
   subtitle: string;
+  /** Cohesive, clear story beat connecting Sora's lantern, memory, and return. */
   line: string;
-  /** Desktop WebP frame count (1152x648 @ 8fps). */
-  desktopFrames: number;
-  /** Mobile WebP frame count (640x360 @ 6fps). */
-  mobileFrames: number;
-  /** Painted poster fallback shown instantly before frame 001 decodes. */
+  /** Full native 1280x720 24fps zero-B-frame GOP-4 H.264 MP4. */
+  videoSrc: string;
+  /** Original crisp 1600x900 painted WebP poster shown instantly & under reduced motion. */
   poster: string;
-  /** Focal point [0..1] for object-fit: cover framing across viewports. */
-  focalX: number;
-  focalY: number;
-  /** Relative scroll distance weight (sum defines pacing). */
+  /** Desktop object-position to frame Sora / train / focal point cleanly. */
+  positionDesktop: string;
+  /** Mobile portrait object-position so Sora & lantern are never cropped off. */
+  positionMobile: string;
+  /** Relative scroll distance weight (sum defines film pacing). */
   scrollWeight: number;
-  /** Subtle atmospheric edge wash colour (RGB string). */
-  gradeTint: string;
-  /** Subtle atmospheric overlay tint opacity (0..0.18). */
-  gradeAlpha: number;
-  /** Environmental particle layer rendered over the animated sequence. */
-  particles: ParticleKind;
-  /** Whether the chapter uses warm dawn ink instead of moon ink. */
+  /** Tone for minimal text contrast treatment. */
   tone: "night" | "dawn";
   /** Ambient filter cutoff Hz for optional Web Audio wind bed. */
   ambienceFreq: number;
 };
 
 /**
- * 7 unique, continuous cinematic sequences converted via FFmpeg from
- * existing Google Flow animated MP4 footage into optimized desktop & mobile WebP sequences.
+ * 7 unique, native 1280x720 @ 24 FPS cinematic sequences forming one
+ * continuous emotional arc: Sora carries her brass lantern aboard phantom train
+ * No. 09 Tsukikage, travels through memory, learns to let go, and returns home at dawn.
  */
 export const filmSequences: readonly FilmSequence[] = [
   {
     id: "01-invitation",
     chapter: "01",
-    title: "The Invitation",
+    title: "The Last Train",
     subtitle: "Moonlit Track · 11:58 PM",
-    line: "Sora follows the glowing lantern down the moonlit track.",
-    desktopFrames: 47,
-    mobileFrames: 35,
+    line: "Every full moon, phantom train No. 09 comes for what we couldn't keep. Sora brought the one thing she still had — her lantern.",
+    videoSrc: "/assets/cinematic-hq/01-invitation.mp4",
     poster: "/assets/scenes/scene-01-invitation.webp",
-    focalX: 0.5,
-    focalY: 0.44,
-    scrollWeight: 1.05,
-    gradeTint: "12, 20, 48",
-    gradeAlpha: 0.08,
-    particles: "fireflies",
+    positionDesktop: "50% 42%",
+    positionMobile: "40% 42%",
+    scrollWeight: 1.15,
     tone: "night",
     ambienceFreq: 320,
   },
@@ -64,52 +46,40 @@ export const filmSequences: readonly FilmSequence[] = [
     chapter: "02",
     title: "No. 09 Tsukikage",
     subtitle: "Inside the Phantom Train",
-    line: "A train that runs only beneath a full moon.",
-    desktopFrames: 64,
-    mobileFrames: 48,
+    line: "Through the carriage glass, her quiet town slips into night. Somewhere past the moon, a memory is still waiting.",
+    videoSrc: "/assets/cinematic-hq/02-carriage.mp4",
     poster: "/assets/scenes/scene-03-carriage.webp",
-    focalX: 0.48,
-    focalY: 0.45,
-    scrollWeight: 1.15,
-    gradeTint: "28, 20, 29",
-    gradeAlpha: 0.07,
-    particles: "dust",
+    positionDesktop: "48% 44%",
+    positionMobile: "42% 44%",
+    scrollWeight: 1.25,
     tone: "night",
     ambienceFreq: 240,
   },
   {
     id: "03-underwater",
     chapter: "03",
-    title: "Submerged Viaduct",
-    subtitle: "The Memory Sea",
-    line: "Lanterns burn beneath the silent tide.",
-    desktopFrames: 48,
-    mobileFrames: 36,
+    title: "The Memory Sea",
+    subtitle: "Submerged Viaduct",
+    line: "First, the track descends beneath the tide — carrying every unspoken word down into the silent blue.",
+    videoSrc: "/assets/cinematic-hq/03-underwater.mp4",
     poster: "/assets/scenes/scene-04a-underwater.webp",
-    focalX: 0.48,
-    focalY: 0.5,
-    scrollWeight: 1.05,
-    gradeTint: "8, 51, 68",
-    gradeAlpha: 0.1,
-    particles: "bubbles",
+    positionDesktop: "50% 48%",
+    positionMobile: "45% 48%",
+    scrollWeight: 1.1,
     tone: "night",
     ambienceFreq: 190,
   },
   {
     id: "04-sakura",
     chapter: "04",
-    title: "Petals at Dusk",
-    subtitle: "The Bridge of Returns",
-    line: "Every window opens onto a memory left behind.",
-    desktopFrames: 48,
-    mobileFrames: 36,
+    title: "The Bridge of Returns",
+    subtitle: "Dusk Courtyard",
+    line: "At dusk, the train pauses for the season she wished would never end. Sora stands on the bridge — and lets one lantern drift.",
+    videoSrc: "/assets/cinematic-hq/04-sakura.mp4",
     poster: "/assets/scenes/scene-04b-sakura.webp",
-    focalX: 0.56,
-    focalY: 0.48,
-    scrollWeight: 1.05,
-    gradeTint: "46, 25, 66",
-    gradeAlpha: 0.08,
-    particles: "petals",
+    positionDesktop: "54% 48%",
+    positionMobile: "58% 48%",
+    scrollWeight: 1.15,
     tone: "night",
     ambienceFreq: 420,
   },
@@ -118,16 +88,12 @@ export const filmSequences: readonly FilmSequence[] = [
     chapter: "05",
     title: "Above the Clouds",
     subtitle: "The Sky Viaduct",
-    line: "Bound beyond the horizon where clouds become rivers.",
-    desktopFrames: 48,
-    mobileFrames: 36,
+    line: "Lighter now, Tsukikage climbs past the clouds and waterfalls — straight toward the moon.",
+    videoSrc: "/assets/cinematic-hq/05-islands.mp4",
     poster: "/assets/scenes/scene-04c-islands.webp",
-    focalX: 0.52,
-    focalY: 0.48,
-    scrollWeight: 1.05,
-    gradeTint: "43, 59, 117",
-    gradeAlpha: 0.06,
-    particles: "cloudmotes",
+    positionDesktop: "52% 48%",
+    positionMobile: "50% 48%",
+    scrollWeight: 1.1,
     tone: "night",
     ambienceFreq: 520,
   },
@@ -136,16 +102,12 @@ export const filmSequences: readonly FilmSequence[] = [
     chapter: "06",
     title: "Beyond the Moon",
     subtitle: "The Celestial Observatory",
-    line: "Where every lost hour turns back toward dawn.",
-    desktopFrames: 64,
-    mobileFrames: 48,
+    line: "At the observatory of lost hours, Sora finally understands: she didn't come to hold the past still.",
+    videoSrc: "/assets/cinematic-hq/06-observatory.mp4",
     poster: "/assets/scenes/scene-05-observatory.webp",
-    focalX: 0.48,
-    focalY: 0.46,
-    scrollWeight: 1.2,
-    gradeTint: "16, 16, 43",
-    gradeAlpha: 0.08,
-    particles: "stars",
+    positionDesktop: "48% 45%",
+    positionMobile: "36% 45%",
+    scrollWeight: 1.3,
     tone: "night",
     ambienceFreq: 360,
   },
@@ -153,17 +115,13 @@ export const filmSequences: readonly FilmSequence[] = [
     id: "07-return",
     chapter: "07",
     title: "First Light",
-    subtitle: "The Return",
-    line: "Not every journey takes us somewhere new. Some bring us home.",
-    desktopFrames: 48,
-    mobileFrames: 36,
+    subtitle: "Sunrise Valley",
+    line: "She came to say goodbye. As morning warms the ridge, the phantom train carries the night away — and leaves her home.",
+    videoSrc: "/assets/cinematic-hq/07-return.mp4",
     poster: "/assets/scenes/scene-08-sunrise.webp",
-    focalX: 0.42,
-    focalY: 0.46,
-    scrollWeight: 1.1,
-    gradeTint: "246, 204, 152",
-    gradeAlpha: 0.07,
-    particles: "dawn",
+    positionDesktop: "42% 46%",
+    positionMobile: "34% 46%",
+    scrollWeight: 1.2,
     tone: "dawn",
     ambienceFreq: 600,
   },
@@ -184,13 +142,3 @@ export const sequenceRanges = (() => {
     return { id: seq.id, start, end, span: end - start };
   });
 })();
-
-export function getFrameUrl(
-  sequenceId: string,
-  frameIndex: number,
-  isMobile: boolean,
-): string {
-  const tier = isMobile ? "mobile" : "desktop";
-  const num = String(frameIndex + 1).padStart(3, "0");
-  return `/assets/frames/${tier}/${sequenceId}/${num}.webp`;
-}

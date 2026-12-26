@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AmbientAudio } from "../components/AmbientAudio";
 import { Chrome } from "../components/Chrome";
-import { FilmCanvas } from "../components/FilmCanvas";
+import { CinemaStage } from "../components/CinemaStage";
 import { filmSequences, sequenceRanges } from "../config/filmSequences";
 import { release } from "../config/release";
 import { ScrollTrigger } from "../lib/gsap";
@@ -17,7 +17,6 @@ export function Experience() {
   const progressRef = useRef(0);
   const backdropDimRef = useRef(0);
 
-  const [loadRatio, setLoadRatio] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [activeChapter, setActiveChapter] = useState(0);
   const [inReleaseSection, setInReleaseSection] = useState(false);
@@ -27,9 +26,8 @@ export function Experience() {
   const [chapterOpacity, setChapterOpacity] = useState(0);
   const [heroOpacity, setHeroOpacity] = useState(1);
 
-  const handleLoadProgress = useCallback((ratio: number, ready: boolean) => {
-    setLoadRatio(ratio);
-    if (ready) setIsReady(true);
+  const handleInitialReady = useCallback(() => {
+    setIsReady(true);
   }, []);
 
   const handleActiveChapter = useCallback((idx: number) => {
@@ -185,11 +183,11 @@ export function Experience() {
 
   return (
     <div className="film-app">
-      {/* One persistent fullscreen Canvas carrying all 7 real WebP animation sequences */}
-      <FilmCanvas
+      {/* Full-native-resolution (1280x720 @ 24 FPS) hardware-accelerated cinema stage */}
+      <CinemaStage
         progressRef={progressRef}
         backdropDimRef={backdropDimRef}
-        onInitialLoadProgress={handleLoadProgress}
+        onInitialReady={handleInitialReady}
         onActiveChapter={handleActiveChapter}
       />
 
@@ -204,10 +202,7 @@ export function Experience() {
         <div className="film-loader-inner">
           <p className="film-loader-ja">{release.titleJa}</p>
           <p className="film-loader-title">{release.title}</p>
-          <div className="film-loader-bar" aria-hidden="true">
-            <span style={{ transform: `scaleX(${Math.max(0.08, loadRatio)})` }} />
-          </div>
-          <p className="film-loader-hint">Preparing film frames…</p>
+          <p className="film-loader-hint">Opening film…</p>
           <button
             type="button"
             className="chrome-pill chrome-pill--ghost"
@@ -282,11 +277,13 @@ export function Experience() {
               }}
               aria-live="polite"
             >
-              <p className="film-chapter-tag">
-                {current.chapter} · {current.subtitle}
-              </p>
-              <h2 className="film-chapter-title">{current.title}</h2>
-              <p className="film-chapter-line">{current.line}</p>
+              <div className="film-chapter-scrim">
+                <p className="film-chapter-tag">
+                  {current.chapter} · {current.subtitle}
+                </p>
+                <h2 className="film-chapter-title">{current.title}</h2>
+                <p className="film-chapter-line">{current.line}</p>
+              </div>
             </div>
           </div>
         </section>
