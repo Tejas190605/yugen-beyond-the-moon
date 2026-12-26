@@ -24,7 +24,7 @@ export function Experience() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [shareNote, setShareNote] = useState("");
-  const [chapterOpacity, setChapterOpacity] = useState(1);
+  const [chapterOpacity, setChapterOpacity] = useState(0);
   const [heroOpacity, setHeroOpacity] = useState(1);
 
   const handleLoadProgress = useCallback((ratio: number, ready: boolean) => {
@@ -138,19 +138,19 @@ export function Experience() {
           }
         }
         const edgeFade = Math.min(1, local / 0.14, (1 - local) / 0.14);
-        const capAlpha = span > 0 ? Math.max(0, Math.min(1, edgeFade)) : 1;
-        setChapterOpacity(p < 0.04 ? 0 : capAlpha);
+        const capAlpha = p < 0.065 ? 0 : (span > 0 ? Math.max(0, Math.min(1, edgeFade)) : 1);
+        setChapterOpacity(capAlpha);
       },
     });
 
     const stRelease = ScrollTrigger.create({
       trigger: releaseEl,
-      start: "top 88%",
-      end: "top 18%",
+      start: "top 45%",
+      end: "top 5%",
       scrub: true,
       onUpdate: (self) => {
         backdropDimRef.current = self.progress;
-        setInReleaseSection(self.progress > 0.35);
+        setInReleaseSection(self.progress > 0.4);
       },
     });
 
@@ -257,9 +257,9 @@ export function Experience() {
                 <button
                   type="button"
                   className="film-cta"
-                  onClick={() => jumpToChapter(0)}
+                  onClick={() => jumpToChapter(1)}
                 >
-                  Scroll to Begin
+                  Begin Journey
                 </button>
                 <button
                   type="button"

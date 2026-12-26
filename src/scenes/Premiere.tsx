@@ -137,7 +137,7 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
                   className="poster-img"
                   src={posterSrc}
                   alt="YŪGEN — Beyond the Moon theatrical poster featuring Sora and the phantom train Tsukikage beneath the ringed full moon"
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                 />
               )}

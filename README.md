@@ -2,7 +2,15 @@
 
 An interactive, scroll-controlled animated short-film release experience built around a **single persistent fullscreen Canvas** driven by native scrolling and GSAP `ScrollTrigger`.
 
-> **Concept Notice:** An original fictional concept by Tejas Sawant. Not a production of The Moon Devs.
+- **Live Site:** https://yugen-beyond-the-moon.vercel.app
+- **Concept Notice:** An original fictional concept by Tejas Sawant. Not a production of The Moon Devs.
+
+## Creative Design Decisions
+
+- **One Continuous Film, Not a Website:** Replaces stacked sections with a single fullscreen `<canvas>` where native scrolling directly scrubs animation frames forward and backward with subtle color grading and cross-dissolves.
+- **Minimal Text, Maximum Atmosphere:** Short poetic overlays fade in only after the opening hero clears, letting Sora's animated journey carry the story.
+- **8 FPS Desktop / 6 FPS Mobile WebP Sequences:** Balances crisp anime linework and smooth scroll-scrub responsiveness against fast progressive loading (17.6 MB desktop / 5.8 MB mobile total, streamed per chapter).
+- **Direct Screening Room Access:** Users can watch the full 48s teaser, download the poster/score, or toggle sound immediately without being trapped behind a loader.
 
 ## Highlights
 
