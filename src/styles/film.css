@@ -59,6 +59,16 @@ body::before {
   opacity: 0;
   pointer-events: none;
   will-change: opacity;
+  z-index: 6;
+}
+
+.ambient-atmosphere-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 4;
+  pointer-events: none;
 }
 
 /* Opening loader — soft, fast, skippable */

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { filmSequences, sequenceRanges } from "../config/filmSequences";
+import { AmbientAtmosphere } from "./AmbientAtmosphere";
 import { Scene01Pixi } from "./Scene01Pixi";
 
 type CinemaStageProps = {
@@ -310,6 +311,13 @@ export const CinemaStage = memo(function CinemaStage({
           </div>
         );
       })}
+
+      {/* Persistent chapter-reactive ambient motion across Chapters 02-07 */}
+      <AmbientAtmosphere
+        progressRef={progressRef}
+        ranges={sequenceRanges}
+        backdropDimRef={backdropDimRef}
+      />
 
       {/* Dark veil strictly for Screening Room / Soundtrack contrast */}
       <div className="cinema-release-veil" ref={veilRef} />

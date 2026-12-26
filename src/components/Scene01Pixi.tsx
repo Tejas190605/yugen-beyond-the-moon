@@ -112,8 +112,10 @@ export const Scene01Pixi = memo(function Scene01Pixi({
       host.innerHTML = "";
       host.appendChild(pixi.canvas);
 
-      const [bgTex, soraTex] = await Promise.all([
+      const [bgTex, locoTex, coachTex, soraTex] = await Promise.all([
         Assets.load<Texture>("/assets/layers/scene-01/bg-plate-clean.webp"),
+        Assets.load<Texture>("/assets/layers/scene-01/locomotive.png"),
+        Assets.load<Texture>("/assets/layers/scene-01/carriage.png"),
         Assets.load<Texture>("/assets/layers/scene-01/sora-sprite.png"),
       ]);
 
@@ -182,26 +184,37 @@ export const Scene01Pixi = memo(function Scene01Pixi({
       stationGlow.blendMode = "add";
       bgContainer.addChild(stationGlow);
 
-      // Perspective-accurate approaching phantom train light along the distant bend
-      // (locked inside bgContainer -> zero rail drift at every scroll/aspect ratio!)
-      const trainLightGroup = new Container();
+      // ---- Restored visible locomotive + carriage gliding straight into the station ----
+      const trainGroup = new Container();
+      const coachShadow = new Graphics();
+      coachShadow.ellipse(0, 0, 120, 14).fill({ color: 0x050914, alpha: 0.52 });
+      trainGroup.addChild(coachShadow);
+
+      const locoShadow = new Graphics();
+      locoShadow.ellipse(0, 0, 155, 18).fill({ color: 0x050914, alpha: 0.58 });
+      trainGroup.addChild(locoShadow);
+
+      const coachSprite = new Sprite(coachTex);
+      coachSprite.anchor.set(0.5, 0.9);
+      coachSprite.tint = 0xc9d7ee;
+      trainGroup.addChild(coachSprite);
+
+      const locoSprite = new Sprite(locoTex);
+      locoSprite.anchor.set(0.5, 0.89);
+      locoSprite.tint = 0xcfdbf0;
+      trainGroup.addChild(locoSprite);
+
       const headlampHalo = new Sprite(lanternTex);
       headlampHalo.anchor.set(0.5);
       headlampHalo.blendMode = "add";
-      trainLightGroup.addChild(headlampHalo);
-
-      const headlampCore = new Graphics();
-      headlampCore.circle(0, 0, 5.5).fill({ color: 0xfff3cc, alpha: 0.96 });
-      trainLightGroup.addChild(headlampCore);
+      trainGroup.addChild(headlampHalo);
 
       const railReflect = new Sprite(beamTex);
-      railReflect.anchor.set(0.5, 0.08);
-      railReflect.scale.set(0.6, 1.35);
-      railReflect.alpha = 0.42;
+      railReflect.anchor.set(0.92, 0.5);
       railReflect.blendMode = "add";
-      trainLightGroup.addChild(railReflect);
+      trainGroup.addChild(railReflect);
 
-      bgContainer.addChild(trainLightGroup);
+      bgContainer.addChild(trainGroup);
 
       // Rising pale steam plume drifting above the distant railway bend
       const steamLayer = new Container();
@@ -363,20 +376,38 @@ export const Scene01Pixi = memo(function Scene01Pixi({
         );
         bgContainer.scale.set(bgBaseScale * (1 + smoothScroll * 0.04));
 
-        // 2. Approaching headlamp light gliding smoothly down the vanishing-point bend
-        const lightX = 612 + smoothScroll * 138;
-        const lightY = 446 + smoothScroll * 42;
-        const lightPos = toRailLocal(lightX, lightY);
+        // 2. Real visible locomotive & carriage approaching smoothly along the straight station platform line
+        // Keeps wheels aligned on the straight horizon rail segment (y = 482 -> 502) beside the station!
+        const locoScale = 0.19 + smoothScroll * 0.085;
+        const coachScale = locoScale * 0.96;
+        const locoPos = toRailLocal(756 - smoothScroll * 108, 492 + smoothScroll * 18);
+        const coachGap = (locoTex.width * 0.5 + coachTex.width * 0.5 - 24) * locoScale;
+        const coachPos = { x: locoPos.x + coachGap, y: locoPos.y - 3 };
+        const bob = Math.sin(t * 4.2) * 0.45;
         const pulse = 0.85 + 0.15 * Math.sin(t * 2.8);
-        const lScale = 0.35 + smoothScroll * 0.55;
 
-        trainLightGroup.position.set(lightPos.x, lightPos.y);
-        headlampHalo.scale.set(lScale * pulse);
-        headlampHalo.alpha = (0.35 + smoothScroll * 0.45) * pulse;
-        headlampCore.scale.set(0.55 + smoothScroll * 0.75);
-        railReflect.scale.set(0.32 + smoothScroll * 0.55, 0.8 + smoothScroll * 1.1);
-        railReflect.alpha = (0.18 + smoothScroll * 0.32) * pulse;
-        railReflect.rotation = 0.18 - smoothScroll * 0.25;
+        locoSprite.position.set(locoPos.x, locoPos.y + bob);
+        locoSprite.scale.set(locoScale);
+        locoShadow.position.set(locoPos.x, locoPos.y + 2);
+        locoShadow.scale.set(locoScale * 1.15, locoScale * 0.72);
+
+        coachSprite.position.set(coachPos.x, coachPos.y + bob * 0.85);
+        coachSprite.scale.set(coachScale);
+        coachShadow.position.set(coachPos.x, coachPos.y + 2);
+        coachShadow.scale.set(coachScale * 1.08, coachScale * 0.68);
+
+        const lampX = locoPos.x - locoTex.width * 0.34 * locoScale;
+        const lampY = locoPos.y - locoTex.height * 0.46 * locoScale;
+        headlampHalo.position.set(lampX, lampY);
+        headlampHalo.scale.set(0.32 + smoothScroll * 0.25);
+        headlampHalo.alpha = 0.68 * pulse;
+
+        railReflect.position.set(lampX, lampY + 4);
+        railReflect.scale.set(0.45 + smoothScroll * 0.45, 0.22 + smoothScroll * 0.15);
+        railReflect.rotation = -0.1;
+        railReflect.alpha = 0.4 * pulse;
+
+        const lightPos = { x: locoPos.x - locoTex.width * 0.24 * locoScale, y: locoPos.y - locoTex.height * 0.78 * locoScale };
 
         // Trailing steam plume drifting gently upward from behind the station bend
         for (const pf of puffs) {
