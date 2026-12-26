@@ -1,6 +1,11 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import { filmSequences, sequenceRanges } from "../config/filmSequences";
-import { AmbientAtmosphere } from "./AmbientAtmosphere";
+import { Chapter02Carriage } from "../scenes/chapters/Chapter02Carriage";
+import { Chapter03MemorySea } from "../scenes/chapters/Chapter03MemorySea";
+import { Chapter04Bridge } from "../scenes/chapters/Chapter04Bridge";
+import { Chapter05Clouds } from "../scenes/chapters/Chapter05Clouds";
+import { Chapter06Observatory } from "../scenes/chapters/Chapter06Observatory";
+import { Chapter07FirstLight } from "../scenes/chapters/Chapter07FirstLight";
 import { Scene01Pixi } from "./Scene01Pixi";
 
 type CinemaStageProps = {
@@ -8,25 +13,24 @@ type CinemaStageProps = {
   progressRef: React.MutableRefObject<number>;
   /** Smooth veil opacity as user transitions into Screening Room / Credits [0..1]. */
   backdropDimRef: React.MutableRefObject<number>;
-  /** Fires when the opening scene is sharp and ready to show. */
+  /** Fires once the opening scene is mounted and ready. */
   onInitialReady?: () => void;
   /** Fires whenever the active story chapter changes. */
   onActiveChapter?: (index: number) => void;
 };
 
 /**
- * Zero-flicker, compositor-friendly cinema stage:
- * - Scene 01 renders the real-time 2.5D PixiJS/WebGL world (`Scene01Pixi`).
- * - Scenes 02–07 render native 1280x720 @ 24 FPS zero-B-frame GOP-4 H.264 MP4s.
- * - Eliminates black-screen flickering completely:
- *   1. The outgoing active scene stays at `opacity: 1` underneath until the
- *      incoming scene overlaps smoothly from `0 -> 1` on a higher z-index.
- *      Combined opacity can NEVER drop below 1.0.
- *   2. Every scene keeps its crisp 1600x900 painted poster ALWAYS rendered
- *      underneath its `<video>` so a seeking/buffering video can never flash black.
- *   3. No React state re-renders inside the scroll/rAF loop for `preload` or `activeIdx`
- *      thrashing — media `preload` stays stable and progressive `.load()` is triggered
- *      imperatively once per scene as the viewer approaches.
+ * Permanently mounted, zero-flicker interactive chapter host.
+ *
+ * Renders all 7 dedicated scene modules (no video substitutes, no AmbientAtmosphere
+ * crutches, no React re-renders inside scroll/rAF):
+ *   - Ch 01: `Scene01Pixi` (PixiJS/WebGL 2.5D world)
+ *   - Ch 02: `Chapter02Carriage` (masked window scenery, vibration, highlights, lantern)
+ *   - Ch 03: `Chapter03MemorySea` (moving train on viaduct, fish, jellyfish, bubbles, rays)
+ *   - Ch 04: `Chapter04Bridge` (scroll-driven lantern release, water ripples, petals)
+ *   - Ch 05: `Chapter05Clouds` (moving train on sky viaduct, multi-depth clouds, pull-out)
+ *   - Ch 06: `Chapter06Observatory` (rotating brass arc, ascending memory lights, moon bloom)
+ *   - Ch 07: `Chapter07FirstLight` (dawn lighting shift, departing train, lantern dim, birds)
  */
 export const CinemaStage = memo(function CinemaStage({
   progressRef,
@@ -35,54 +39,27 @@ export const CinemaStage = memo(function CinemaStage({
   onActiveChapter,
 }: CinemaStageProps) {
   const layerRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
-  const loadedTriggeredRef = useRef<boolean[]>(
-    filmSequences.map((_, i) => i <= 2),
-  );
-  const scene01LocalRef = useRef(0);
   const veilRef = useRef<HTMLDivElement>(null);
-  const videoReadyRef = useRef<Record<number, boolean>>({});
   const initialReportedRef = useRef(false);
 
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && window.innerWidth <= 768,
-  );
-  const [reducedMotion, setReducedMotion] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  // Per-chapter local progress refs (zero React state updates during scrolling!)
+  const p0 = useRef(0);
+  const p1 = useRef(0);
+  const p2 = useRef(0);
+  const p3 = useRef(0);
+  const p4 = useRef(0);
+  const p5 = useRef(0);
+  const p6 = useRef(0);
+  const chapterProgressRefs = useRef([p0, p1, p2, p3, p4, p5, p6]);
 
-  useEffect(() => {
-    const mqMob = window.matchMedia("(max-width: 768px)");
-    const mqRed = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => {
-      setIsMobile(mqMob.matches);
-      setReducedMotion(mqRed.matches);
-    };
-    mqMob.addEventListener("change", update);
-    mqRed.addEventListener("change", update);
-    return () => {
-      mqMob.removeEventListener("change", update);
-      mqRed.removeEventListener("change", update);
-    };
-  }, []);
-
-  const markReady = useCallback((idx: number) => {
-    videoReadyRef.current[idx] = true;
-    const video = videoRefs.current[idx];
-    if (video) {
-      video.style.opacity = "1";
-    }
-    if (idx === 0 && !initialReportedRef.current) {
+  const handleScene01Ready = useCallback(() => {
+    if (!initialReportedRef.current) {
       initialReportedRef.current = true;
       onInitialReady?.();
     }
   }, [onInitialReady]);
 
-  const handleScene01Ready = useCallback(() => markReady(0), [markReady]);
-
-  // Safety release so loader never traps users on slow networks
+  // Safety release so loader never traps users on slow GPUs
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (!initialReportedRef.current) {
@@ -93,35 +70,34 @@ export const CinemaStage = memo(function CinemaStage({
     return () => window.clearTimeout(timer);
   }, [onInitialReady]);
 
-  // Smooth 60Hz rAF loop — zero React setState inside tick!
+  // Single 60Hz rAF loop feeding all 7 chapter progress refs & guaranteed-opaque crossfades
   useEffect(() => {
     let disposed = false;
     let rafId = 0;
     let smoothProgress = progressRef.current;
     let lastChapter = -1;
-    let lastSettled = 0; // Guaranteed opaque base layer index
+    let lastSettled = 0;
     const CROSSFADE = 0.04;
-
-    const ensurePreloaded = (idx: number) => {
-      if (idx <= 0 || idx >= filmSequences.length || reducedMotion) return;
-      if (loadedTriggeredRef.current[idx]) return;
-      const video = videoRefs.current[idx];
-      if (!video) return;
-      loadedTriggeredRef.current[idx] = true;
-      video.preload = "auto";
-      video.load();
-    };
 
     const tick = () => {
       if (disposed) return;
 
       const target = Math.max(0, Math.min(1, progressRef.current));
-      smoothProgress += (target - smoothProgress) * (reducedMotion ? 0.45 : 0.16);
+      smoothProgress += (target - smoothProgress) * 0.16;
       if (Math.abs(target - smoothProgress) < 0.00025) {
         smoothProgress = target;
       }
 
-      // Find active chapter
+      // Update every chapter's normalized local progress ref directly
+      for (let i = 0; i < sequenceRanges.length; i++) {
+        const r = sequenceRanges[i];
+        const lp =
+          r.span > 0
+            ? Math.max(0, Math.min(1, (smoothProgress - r.start) / r.span))
+            : 0;
+        chapterProgressRefs.current[i].current = lp;
+      }
+
       let current = sequenceRanges.length - 1;
       for (let i = 0; i < sequenceRanges.length; i++) {
         if (smoothProgress <= sequenceRanges[i].end) {
@@ -130,29 +106,13 @@ export const CinemaStage = memo(function CinemaStage({
         }
       }
 
-      // Progressively warm upcoming & adjacent video buffers imperatively (zero re-render!)
-      ensurePreloaded(current);
-      ensurePreloaded(current + 1);
-      ensurePreloaded(current + 2);
-      ensurePreloaded(current - 1);
-
       if (current !== lastChapter) {
         lastChapter = current;
         onActiveChapter?.(current);
       }
 
+      // Guaranteed-opaque base crossfade (combined opacity can never drop below 1.0)
       const range = sequenceRanges[current];
-      const local =
-        range.span > 0
-          ? Math.max(0, Math.min(1, (smoothProgress - range.start) / range.span))
-          : 0;
-
-      if (current === 0) {
-        scene01LocalRef.current = local;
-      }
-
-      // Compute overlapping crossfade strictly on top of the guaranteed-opaque base scene.
-      // Base layer always stays at opacity: 1.0 -> mathematically IMPOSSIBLE to expose black!
       let overlayIdx = -1;
       let overlayAlpha = 0;
 
@@ -169,21 +129,16 @@ export const CinemaStage = memo(function CinemaStage({
         overlayAlpha = blend * blend * (3 - 2 * blend);
       }
 
-      // Only promote `current` as the new settled base when it's past the fade-in edge
-      // (or always when it's Scene 01 Pixi or poster fallback is already visible).
       if (overlayIdx === -1 || overlayAlpha < 0.99) {
         lastSettled = current;
       }
 
       for (let i = 0; i < filmSequences.length; i++) {
         const layer = layerRefs.current[i];
-        const video = videoRefs.current[i];
         if (!layer) continue;
-
         if (i === lastSettled) {
           layer.style.opacity = "1";
           layer.style.zIndex = "2";
-          layer.style.pointerEvents = "none";
         } else if (i === overlayIdx && overlayAlpha > 0.002) {
           layer.style.opacity = overlayAlpha.toFixed(3);
           layer.style.zIndex = "3";
@@ -191,37 +146,8 @@ export const CinemaStage = memo(function CinemaStage({
           layer.style.opacity = "0";
           layer.style.zIndex = "1";
         }
-
-        // Scrub visible video layers smoothly without overlapping seeks
-        if (
-          i > 0 &&
-          !reducedMotion &&
-          video &&
-          (i === lastSettled || (i === overlayIdx && overlayAlpha > 0.002)) &&
-          video.readyState >= 2 &&
-          Number.isFinite(video.duration) &&
-          video.duration > 0 &&
-          !video.seeking
-        ) {
-          const vLocal =
-            i === current
-              ? local
-              : i === current + 1
-                ? 0
-                : i === current - 1
-                  ? 1
-                  : 0;
-          const desired = Math.min(
-            Math.max(0, video.duration - 0.042),
-            vLocal * video.duration,
-          );
-          if (Math.abs(video.currentTime - desired) > 0.025) {
-            video.currentTime = desired;
-          }
-        }
       }
 
-      // Smooth dim veil strictly for Screening Room / Soundtrack contrast
       const veil = veilRef.current;
       if (veil) {
         const dim = Math.max(0, Math.min(1, backdropDimRef.current));
@@ -236,88 +162,80 @@ export const CinemaStage = memo(function CinemaStage({
       disposed = true;
       window.cancelAnimationFrame(rafId);
     };
-  }, [progressRef, backdropDimRef, reducedMotion, onActiveChapter]);
+  }, [progressRef, backdropDimRef, onActiveChapter]);
 
   return (
     <div className="cinema-stage" aria-hidden="true">
-      {filmSequences.map((seq, idx) => {
-        const pos = isMobile ? seq.positionMobile : seq.positionDesktop;
-        const initialPreload = reducedMotion
-          ? "none"
-          : idx <= 2
-            ? "auto"
-            : "metadata";
+      {/* Chapter 01 — Real-time PixiJS/WebGL 2.5D world */}
+      <div
+        ref={(el) => { layerRefs.current[0] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 1, zIndex: 2 }}
+      >
+        <img
+          className="cinema-poster"
+          src="/assets/layers/scene-01/bg-plate-clean.webp"
+          alt=""
+          loading="eager"
+          decoding="sync"
+          style={{ objectPosition: "50% 42%" }}
+        />
+        <Scene01Pixi localProgressRef={p0} onReady={handleScene01Ready} />
+      </div>
 
-        return (
-          <div
-            key={seq.id}
-            ref={(el) => {
-              layerRefs.current[idx] = el;
-            }}
-            className="cinema-layer"
-            style={{
-              opacity: idx === 0 ? 1 : 0,
-              zIndex: idx === 0 ? 2 : 1,
-            }}
-          >
-            {idx === 0 ? (
-              <>
-                <img
-                  className="cinema-poster"
-                  src="/assets/layers/scene-01/bg-plate-clean.webp"
-                  alt=""
-                  loading="eager"
-                  decoding="sync"
-                  style={{ objectPosition: pos }}
-                />
-                <Scene01Pixi
-                  localProgressRef={scene01LocalRef}
-                  onReady={handleScene01Ready}
-                />
-              </>
-            ) : (
-              <>
-                {/* Crisp 1600x900 painted plate ALWAYS visible underneath — zero black flash ever */}
-                <img
-                  className="cinema-poster"
-                  src={seq.poster}
-                  alt=""
-                  loading="eager"
-                  decoding="async"
-                  style={{ objectPosition: pos }}
-                />
+      {/* Chapter 02 — Interactive Carriage Interior */}
+      <div
+        ref={(el) => { layerRefs.current[1] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 0, zIndex: 1 }}
+      >
+        <Chapter02Carriage localProgressRef={p1} />
+      </div>
 
-                {!reducedMotion && (
-                  <video
-                    ref={(el) => {
-                      videoRefs.current[idx] = el;
-                    }}
-                    className="cinema-video-layer"
-                    src={seq.videoSrc}
-                    poster={seq.poster}
-                    muted
-                    playsInline
-                    preload={initialPreload}
-                    onLoadedData={() => markReady(idx)}
-                    onCanPlay={() => markReady(idx)}
-                    style={{
-                      objectPosition: pos,
-                      opacity: 0,
-                    }}
-                  />
-                )}
-              </>
-            )}
-          </div>
-        );
-      })}
+      {/* Chapter 03 — Interactive Memory Sea */}
+      <div
+        ref={(el) => { layerRefs.current[2] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 0, zIndex: 1 }}
+      >
+        <Chapter03MemorySea localProgressRef={p2} />
+      </div>
 
-      {/* Persistent chapter-reactive ambient motion across Chapters 02-07 */}
-      <AmbientAtmosphere
-        progressRef={progressRef}
-        ranges={sequenceRanges}
-        backdropDimRef={backdropDimRef}
-      />
+      {/* Chapter 04 — Interactive Bridge of Returns */}
+      <div
+        ref={(el) => { layerRefs.current[3] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 0, zIndex: 1 }}
+      >
+        <Chapter04Bridge localProgressRef={p3} />
+      </div>
+
+      {/* Chapter 05 — Interactive Above the Clouds */}
+      <div
+        ref={(el) => { layerRefs.current[4] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 0, zIndex: 1 }}
+      >
+        <Chapter05Clouds localProgressRef={p4} />
+      </div>
+
+      {/* Chapter 06 — Interactive Beyond the Moon */}
+      <div
+        ref={(el) => { layerRefs.current[5] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 0, zIndex: 1 }}
+      >
+        <Chapter06Observatory localProgressRef={p5} />
+      </div>
+
+      {/* Chapter 07 — Interactive First Light */}
+      <div
+        ref={(el) => { layerRefs.current[6] = el; }}
+        className="cinema-layer"
+        style={{ opacity: 0, zIndex: 1 }}
+      >
+        <Chapter07FirstLight localProgressRef={p6} />
+      </div>
 
       {/* Dark veil strictly for Screening Room / Soundtrack contrast */}
       <div className="cinema-release-veil" ref={veilRef} />
