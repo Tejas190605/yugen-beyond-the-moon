@@ -1,0 +1,453 @@
+/* Persistent fullscreen Canvas film experience styles */
+
+.film-app {
+  position: relative;
+  min-height: 100vh;
+  background: var(--indigo-deep);
+}
+
+.film-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+}
+
+/* Opening loader — soft, fast, skippable */
+.film-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, #131e3d 0%, #070b16 72%);
+  transition: opacity 0.65s ease, visibility 0.65s ease;
+}
+
+.film-loader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.film-loader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+  padding: 2rem;
+}
+
+.film-loader-ja {
+  font-family: var(--mincho);
+  font-size: 1.5rem;
+  letter-spacing: 0.35em;
+  color: var(--lantern);
+  margin: 0;
+}
+
+.film-loader-title {
+  font-family: var(--serif);
+  font-size: clamp(2.1rem, 5vw, 3.4rem);
+  letter-spacing: 0.3em;
+  color: var(--moon);
+  margin: 0;
+}
+
+.film-loader-bar {
+  width: min(240px, 64vw);
+  height: 2px;
+  background: rgba(244, 241, 255, 0.16);
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.film-loader-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--moon-dim), var(--lantern));
+  transition: transform 0.25s ease;
+}
+
+.film-loader-hint {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 255, 0.62);
+  margin: 0 0 0.4rem;
+}
+
+/* Minimal floating chrome */
+.film-chrome {
+  padding: 1.1rem 1.4rem;
+}
+
+.chrome-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  pointer-events: auto;
+}
+
+.chrome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 241, 255, 0.26);
+  background: rgba(9, 14, 28, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--moon);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.chrome-pill:hover {
+  border-color: var(--lantern);
+  background: rgba(9, 14, 28, 0.72);
+}
+
+.chrome-pill.is-active {
+  border-color: rgba(244, 184, 96, 0.85);
+  color: var(--lamp);
+}
+
+.chrome-pill--ghost {
+  background: rgba(9, 14, 28, 0.28);
+}
+
+.chrome-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(244, 241, 255, 0.45);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.chrome-pill.is-active .chrome-dot {
+  background: var(--lantern);
+  box-shadow: 0 0 8px var(--lantern);
+}
+
+/* Right-edge chapter navigation rail */
+.chapter-rail {
+  position: fixed;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  align-items: flex-end;
+}
+
+.chapter-dot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: none;
+  border: 0;
+  padding: 0.2rem;
+  cursor: pointer;
+  color: rgba(244, 241, 255, 0.65);
+}
+
+.chapter-dot-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 241, 255, 0.55);
+  background: transparent;
+  transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+
+.chapter-dot.is-active .chapter-dot-pip {
+  transform: scale(1.45);
+  background: var(--lantern);
+  border-color: var(--lantern);
+  box-shadow: 0 0 10px rgba(244, 184, 96, 0.7);
+}
+
+.chapter-dot-label {
+  position: absolute;
+  right: 1.4rem;
+  white-space: nowrap;
+  padding: 0.22rem 0.55rem;
+  border-radius: 4px;
+  background: rgba(9, 14, 28, 0.72);
+  backdrop-filter: blur(8px);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.chapter-dot:hover .chapter-dot-label,
+.chapter-dot:focus-visible .chapter-dot-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Scroll-driven film track */
+.film-journey {
+  position: relative;
+  z-index: 2;
+  height: calc(7 * 135vh);
+}
+
+.film-stage-sticky {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Opening hero lockup over Sequence 01 */
+.film-hero-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: center;
+  padding: 0 1.5rem clamp(3.2rem, 8vh, 6rem);
+  background: linear-gradient(
+    to top,
+    rgba(9, 14, 28, 0.62) 0%,
+    rgba(9, 14, 28, 0.18) 38%,
+    rgba(9, 14, 28, 0) 68%
+  );
+  transition: opacity 0.12s linear;
+}
+
+.film-hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 255, 0.8);
+  text-shadow: 0 2px 14px rgba(5, 8, 18, 0.9);
+  margin: 0 0 0.75rem;
+}
+
+.film-hero-title {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(3.4rem, 11vw, 7.2rem);
+  line-height: 0.95;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: var(--moon);
+  text-shadow: 0 6px 34px rgba(5, 8, 18, 0.82);
+  margin: 0;
+}
+
+.film-hero-subtitle {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.15rem, 2.5vw, 1.65rem);
+  letter-spacing: 0.12em;
+  color: rgba(244, 241, 255, 0.88);
+  text-shadow: 0 2px 18px rgba(5, 8, 18, 0.9);
+  margin: 0.55rem 0 1.45rem;
+}
+
+.film-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.film-cta {
+  padding: 0.72rem 1.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 184, 96, 0.75);
+  background: rgba(244, 184, 96, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--moon);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+
+.film-cta:hover {
+  background: rgba(244, 184, 96, 0.34);
+  transform: translateY(-1px);
+}
+
+.film-cta--ghost {
+  border-color: rgba(244, 241, 255, 0.32);
+  background: rgba(9, 14, 28, 0.38);
+}
+
+.film-cta--ghost:hover {
+  border-color: var(--moon);
+  background: rgba(9, 14, 28, 0.65);
+}
+
+.film-scroll-cue {
+  margin: 1.5rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 255, 0.65);
+}
+
+/* Minimal chapter caption anchored lower-left */
+.film-chapter-overlay {
+  position: absolute;
+  left: clamp(1.25rem, 5vw, 4.5rem);
+  bottom: clamp(2rem, 7vh, 4.5rem);
+  max-width: min(520px, 84vw);
+  transition: opacity 0.18s linear;
+  text-shadow: 0 3px 22px rgba(5, 8, 18, 0.92);
+}
+
+.film-chapter-tag {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lantern);
+  margin: 0 0 0.4rem;
+}
+
+.film-chapter-title {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(1.9rem, 4.5vw, 3.3rem);
+  line-height: 1.04;
+  letter-spacing: 0.04em;
+  color: var(--moon);
+  margin: 0 0 0.45rem;
+}
+
+.film-chapter-line {
+  font-family: var(--sans);
+  font-size: clamp(0.95rem, 1.4vw, 1.08rem);
+  line-height: 1.5;
+  color: rgba(244, 241, 255, 0.88);
+  margin: 0;
+}
+
+/* Seamless release flow resting directly over the dimmed persistent canvas */
+.film-release-flow {
+  position: relative;
+  z-index: 3;
+}
+
+.film-release-flow .scene-premiere,
+.film-release-flow .scene-soundtrack,
+.film-credits-scene {
+  background: transparent;
+}
+
+.film-release-flow .scene-bg-plate {
+  opacity: 0.14;
+  mix-blend-mode: screen;
+}
+
+.film-credits-scene {
+  min-height: 82vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(4rem, 10vh, 7rem) clamp(1.25rem, 5vw, 4rem);
+}
+
+.film-credits-scene .closing-line {
+  color: var(--moon);
+  text-shadow: 0 4px 28px rgba(5, 8, 18, 0.9);
+}
+
+.film-credits-scene .world-tag {
+  color: var(--lantern);
+}
+
+.film-credits-scene .return-btn {
+  color: var(--moon);
+  border-color: rgba(244, 241, 255, 0.3);
+  background: rgba(9, 14, 28, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.film-credits-scene .return-btn--primary {
+  color: var(--ink);
+  background: var(--lantern);
+  border-color: var(--lantern);
+}
+
+.film-credits-scene .credit-row dt {
+  color: rgba(244, 241, 255, 0.6);
+}
+
+.film-credits-scene .credit-row dd,
+.film-credits-scene .return-attribution {
+  color: rgba(244, 241, 255, 0.88);
+}
+
+@media (max-width: 768px) {
+  .film-chrome {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .chrome-pill {
+    padding: 0.42rem 0.72rem;
+    font-size: 0.64rem;
+  }
+
+  .chapter-rail {
+    right: 0.65rem;
+    gap: 0.65rem;
+  }
+
+  .chapter-dot-label {
+    display: none;
+  }
+
+  .film-journey {
+    height: calc(7 * 115vh);
+  }
+
+  .film-chapter-overlay {
+    left: 1.1rem;
+    right: 2.2rem;
+    bottom: 2.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-loader,
+  .film-hero-overlay,
+  .film-chapter-overlay,
+  .chapter-dot-pip {
+    transition: none;
+  }
+}

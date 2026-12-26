@@ -1,40 +1,88 @@
-import { useEffect, useRef } from "react";
+import { filmSequences } from "../config/filmSequences";
 import { release } from "../config/release";
 
-export function Chrome() {
-  const fillRef = useRef<HTMLDivElement>(null);
+type ChromeProps = {
+  activeChapter: number;
+  inReleaseSection: boolean;
+  progress: number;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  onJumpChapter: (index: number) => void;
+  onSkipToTrailer: () => void;
+};
 
-  useEffect(() => {
-    const fill = fillRef.current;
-    if (!fill) return;
-    const onScroll = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-      fill.style.transform = `scaleY(${progress})`;
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
+export function Chrome({
+  activeChapter,
+  inReleaseSection,
+  progress,
+  soundEnabled,
+  onToggleSound,
+  onJumpChapter,
+  onSkipToTrailer,
+}: ChromeProps) {
   return (
     <>
       <a className="skip" href="#premiere">
         Skip to trailer
       </a>
-      <header className="chrome">
-        <a className="wordmark" href="#invitation">
+
+      <header className="chrome film-chrome">
+        <a className="wordmark" href="#film-journey">
           <span>{release.title}</span>
           <span aria-hidden="true"> · </span>
           <span className="ja">{release.titleJa}</span>
         </a>
+
+        <div className="chrome-actions">
+          <button
+            type="button"
+            className={`chrome-pill${soundEnabled ? " is-active" : ""}`}
+            onClick={onToggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? "Mute soundtrack and ambience" : "Enable soundtrack and ambience"}
+          >
+            <span className="chrome-dot" aria-hidden="true" />
+            <span>{soundEnabled ? "Sound On" : "Sound Off"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="chrome-pill chrome-pill--ghost"
+            onClick={onSkipToTrailer}
+          >
+            Skip to Trailer
+          </button>
+        </div>
       </header>
+
+      {!inReleaseSection && (
+        <nav className="chapter-rail" aria-label="Film chapters">
+          {filmSequences.map((seq, idx) => {
+            const active = idx === activeChapter;
+            return (
+              <button
+                key={seq.id}
+                type="button"
+                className={`chapter-dot${active ? " is-active" : ""}`}
+                onClick={() => onJumpChapter(idx)}
+                aria-label={`Chapter ${seq.chapter}: ${seq.title}`}
+                aria-current={active ? "step" : undefined}
+              >
+                <span className="chapter-dot-pip" aria-hidden="true" />
+                <span className="chapter-dot-label">
+                  {seq.chapter} · {seq.title}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       <div className="progress-track" aria-hidden="true">
-        <div className="progress-fill" ref={fillRef} />
+        <div
+          className="progress-fill"
+          style={{ transform: `scaleY(${Math.min(1, Math.max(0, progress))})` }}
+        />
       </div>
     </>
   );

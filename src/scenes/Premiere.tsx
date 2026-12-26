@@ -120,7 +120,7 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
 
       <div className="premiere-inner">
         <header className="section-head">
-          <p className="world-tag">06 · The Celestial Premiere</p>
+          <p className="world-tag">Screening Room · Official Teaser</p>
           <h2 className="section-title" id="premiere-heading">
             The Screening Room
           </h2>
@@ -291,9 +291,8 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
             )}
 
             <p className="player-note">
-              {release.synopsis} This preview is an animated concept teaser
-              composed from original painted stills and synchronized to the
-              procedural score.
+              {release.synopsis} Animated concept teaser cut from the film's
+              visual sequences and synchronized to the original procedural score.
             </p>
           </div>
         </div>
