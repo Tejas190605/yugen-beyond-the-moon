@@ -45,18 +45,21 @@ export const Chapter03MemorySea: Shot = {
       [1340, 261, 173, 166],
     ]) {
       const b = Math.sin(t * 1.85 + x);
+      // Anchor the first row of the tentacles to the bell’s lower edge.
+      const join = Math.ceil(h * 0.24) * 2;
       billow(
         c,
         bg,
         x,
-        y,
+        y + join,
         w,
-        h,
-        (u) => w * 0.029 * Math.sin(u * 8 - t * 1.85 + x) * u,
+        h - join,
+        (u) => w * 0.021 * Math.sin(u * 5 - t * 1.85 + x),
+        2,
       );
       // Expand the translucent bell against a fixed outer boundary.
-      for (let row = 0; row < h * 0.48; row += 2) {
-        const r = (4 * b * Math.sin((row / (h * 0.48)) * Math.PI) * w) / 400;
+      for (let row = 0; row < join; row += 2) {
+        const r = (4 * b * Math.sin((row / join) * Math.PI) * w) / 400;
         const e = w * 0.115;
         c.drawImage(bg, x, y + row, e, 2, x, y + row, e - r, 2);
         c.drawImage(
