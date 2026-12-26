@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { filmSequences, sequenceRanges } from "../config/filmSequences";
+import { Scene01Pixi } from "./Scene01Pixi";
 
 type CinemaStageProps = {
   /** Normalized scroll progress through #film-journey [0..1]. */
@@ -13,13 +14,18 @@ type CinemaStageProps = {
 };
 
 /**
- * Full-native-resolution (1280x720 @ 24 FPS) hardware-accelerated cinema stage.
- *
- * Replaces downscaled 8fps/6fps WebP sequences and eliminates every blur-causing
- * wash, heavy vignette, and artificial CSS/canvas zoom. Each scene uses a crisp
- * zero-B-frame GOP-4 H.264 MP4 scrubbed deterministically in both directions via
- * `requestAnimationFrame` with seek-in-flight protection so motion stays smooth
- * and memory stays bounded (only active +/- 1 videos preload eagerly).
+ * Zero-flicker, compositor-friendly cinema stage:
+ * - Scene 01 renders the real-time 2.5D PixiJS/WebGL world (`Scene01Pixi`).
+ * - Scenes 02–07 render native 1280x720 @ 24 FPS zero-B-frame GOP-4 H.264 MP4s.
+ * - Eliminates black-screen flickering completely:
+ *   1. The outgoing active scene stays at `opacity: 1` underneath until the
+ *      incoming scene overlaps smoothly from `0 -> 1` on a higher z-index.
+ *      Combined opacity can NEVER drop below 1.0.
+ *   2. Every scene keeps its crisp 1600x900 painted poster ALWAYS rendered
+ *      underneath its `<video>` so a seeking/buffering video can never flash black.
+ *   3. No React state re-renders inside the scroll/rAF loop for `preload` or `activeIdx`
+ *      thrashing — media `preload` stays stable and progressive `.load()` is triggered
+ *      imperatively once per scene as the viewer approaches.
  */
 export function CinemaStage({
   progressRef,
@@ -29,7 +35,13 @@ export function CinemaStage({
 }: CinemaStageProps) {
   const layerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
+  const loadedTriggeredRef = useRef<boolean[]>(
+    filmSequences.map((_, i) => i <= 2),
+  );
+  const scene01LocalRef = useRef(0);
   const veilRef = useRef<HTMLDivElement>(null);
+  const videoReadyRef = useRef<Record<number, boolean>>({});
+  const initialReportedRef = useRef(false);
 
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.innerWidth <= 768,
@@ -39,9 +51,6 @@ export function CinemaStage({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [readyMap, setReadyMap] = useState<Record<number, boolean>>({});
-  const initialReportedRef = useRef(false);
 
   useEffect(() => {
     const mqMob = window.matchMedia("(max-width: 768px)");
@@ -59,7 +68,11 @@ export function CinemaStage({
   }, []);
 
   const markReady = (idx: number) => {
-    setReadyMap((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+    videoReadyRef.current[idx] = true;
+    const video = videoRefs.current[idx];
+    if (video) {
+      video.style.opacity = "1";
+    }
     if (idx === 0 && !initialReportedRef.current) {
       initialReportedRef.current = true;
       onInitialReady?.();
@@ -73,23 +86,34 @@ export function CinemaStage({
         initialReportedRef.current = true;
         onInitialReady?.();
       }
-    }, 2200);
+    }, 2400);
     return () => window.clearTimeout(timer);
   }, [onInitialReady]);
 
-  // Smooth 60Hz rAF loop syncing scroll progress directly to native 24fps video frames & crossfades
+  // Smooth 60Hz rAF loop — zero React setState inside tick!
   useEffect(() => {
     let disposed = false;
     let rafId = 0;
     let smoothProgress = progressRef.current;
     let lastChapter = -1;
-    const CROSSFADE = 0.032;
+    let lastSettled = 0; // Guaranteed opaque base layer index
+    const CROSSFADE = 0.04;
+
+    const ensurePreloaded = (idx: number) => {
+      if (idx <= 0 || idx >= filmSequences.length || reducedMotion) return;
+      if (loadedTriggeredRef.current[idx]) return;
+      const video = videoRefs.current[idx];
+      if (!video) return;
+      loadedTriggeredRef.current[idx] = true;
+      video.preload = "auto";
+      video.load();
+    };
 
     const tick = () => {
       if (disposed) return;
 
       const target = Math.max(0, Math.min(1, progressRef.current));
-      smoothProgress += (target - smoothProgress) * (reducedMotion ? 0.4 : 0.16);
+      smoothProgress += (target - smoothProgress) * (reducedMotion ? 0.45 : 0.16);
       if (Math.abs(target - smoothProgress) < 0.00025) {
         smoothProgress = target;
       }
@@ -103,60 +127,90 @@ export function CinemaStage({
         }
       }
 
+      // Progressively warm upcoming & adjacent video buffers imperatively (zero re-render!)
+      ensurePreloaded(current);
+      ensurePreloaded(current + 1);
+      ensurePreloaded(current + 2);
+      ensurePreloaded(current - 1);
+
       if (current !== lastChapter) {
         lastChapter = current;
-        setActiveIdx(current);
         onActiveChapter?.(current);
       }
 
-      // Compute clean crossfade opacities + seek only visible videos
+      const range = sequenceRanges[current];
+      const local =
+        range.span > 0
+          ? Math.max(0, Math.min(1, (smoothProgress - range.start) / range.span))
+          : 0;
+
+      if (current === 0) {
+        scene01LocalRef.current = local;
+      }
+
+      // Compute overlapping crossfade strictly on top of the guaranteed-opaque base scene.
+      // Base layer always stays at opacity: 1.0 -> mathematically IMPOSSIBLE to expose black!
+      let overlayIdx = -1;
+      let overlayAlpha = 0;
+
+      const distToEnd = range.end - smoothProgress;
+      const distFromStart = smoothProgress - range.start;
+
+      if (current < sequenceRanges.length - 1 && distToEnd < CROSSFADE) {
+        const blend = 1 - Math.max(0, distToEnd / CROSSFADE);
+        overlayIdx = current + 1;
+        overlayAlpha = blend * blend * (3 - 2 * blend);
+      } else if (current > 0 && distFromStart < CROSSFADE) {
+        const blend = 1 - Math.max(0, distFromStart / CROSSFADE);
+        overlayIdx = current - 1;
+        overlayAlpha = blend * blend * (3 - 2 * blend);
+      }
+
+      // Only promote `current` as the new settled base when it's past the fade-in edge
+      // (or always when it's Scene 01 Pixi or poster fallback is already visible).
+      if (overlayIdx === -1 || overlayAlpha < 0.99) {
+        lastSettled = current;
+      }
+
       for (let i = 0; i < filmSequences.length; i++) {
         const layer = layerRefs.current[i];
         const video = videoRefs.current[i];
-        const range = sequenceRanges[i];
         if (!layer) continue;
 
-        let alpha = 0;
-        let local = 0;
-
-        if (i === current) {
-          alpha = 1;
-          local =
-            range.span > 0
-              ? Math.max(0, Math.min(1, (smoothProgress - range.start) / range.span))
-              : 0;
-        } else if (
-          i === current + 1 &&
-          range.start - smoothProgress < CROSSFADE
-        ) {
-          const blend = 1 - Math.max(0, (range.start - smoothProgress) / CROSSFADE);
-          alpha = blend * blend * (3 - 2 * blend);
-          local = 0;
-        } else if (
-          i === current - 1 &&
-          smoothProgress - range.end < CROSSFADE
-        ) {
-          const blend = 1 - Math.max(0, (smoothProgress - range.end) / CROSSFADE);
-          alpha = blend * blend * (3 - 2 * blend);
-          local = 1;
+        if (i === lastSettled) {
+          layer.style.opacity = "1";
+          layer.style.zIndex = "2";
+          layer.style.pointerEvents = "none";
+        } else if (i === overlayIdx && overlayAlpha > 0.002) {
+          layer.style.opacity = overlayAlpha.toFixed(3);
+          layer.style.zIndex = "3";
+        } else {
+          layer.style.opacity = "0";
+          layer.style.zIndex = "1";
         }
 
-        layer.style.opacity = alpha > 0.002 ? alpha.toFixed(3) : "0";
-        layer.style.visibility = alpha > 0.002 ? "visible" : "hidden";
-
-        // Seek active/fading video without queueing overlapping seeks
+        // Scrub visible video layers smoothly without overlapping seeks
         if (
+          i > 0 &&
           !reducedMotion &&
           video &&
-          alpha > 0.002 &&
+          (i === lastSettled || (i === overlayIdx && overlayAlpha > 0.002)) &&
           video.readyState >= 2 &&
           Number.isFinite(video.duration) &&
           video.duration > 0 &&
           !video.seeking
         ) {
+          const vLocal =
+            i === current
+              ? local
+              : i === current + 1
+                ? 0
+                : i === current - 1
+                  ? 1
+                  : 0;
           const desired = Math.min(
             Math.max(0, video.duration - 0.042),
-            local * video.duration,
+            vLocal * video.duration,
           );
           if (Math.abs(video.currentTime - desired) > 0.025) {
             video.currentTime = desired;
@@ -164,7 +218,7 @@ export function CinemaStage({
         }
       }
 
-      // Smooth dim veil ONLY once user enters the Screening Room / Soundtrack
+      // Smooth dim veil strictly for Screening Room / Soundtrack contrast
       const veil = veilRef.current;
       if (veil) {
         const dim = Math.max(0, Math.min(1, backdropDimRef.current));
@@ -185,10 +239,11 @@ export function CinemaStage({
     <div className="cinema-stage" aria-hidden="true">
       {filmSequences.map((seq, idx) => {
         const pos = isMobile ? seq.positionMobile : seq.positionDesktop;
-        // Progressive memory-safe loading: only load active +/- 1 videos eagerly
-        const isNear = Math.abs(idx - activeIdx) <= 1;
-        const preload = reducedMotion ? "none" : isNear ? "auto" : "metadata";
-        const videoReady = Boolean(readyMap[idx]);
+        const initialPreload = reducedMotion
+          ? "none"
+          : idx <= 2
+            ? "auto"
+            : "metadata";
 
         return (
           <div
@@ -199,37 +254,56 @@ export function CinemaStage({
             className="cinema-layer"
             style={{
               opacity: idx === 0 ? 1 : 0,
-              visibility: idx === 0 ? "visible" : "hidden",
+              zIndex: idx === 0 ? 2 : 1,
             }}
           >
-            {/* Full-resolution 1600x900 painted plate prevents any flash while MP4 buffer warms */}
-            <img
-              className="cinema-poster"
-              src={seq.poster}
-              alt=""
-              loading={idx <= 1 ? "eager" : "lazy"}
-              decoding={idx === 0 ? "sync" : "async"}
-              style={{ objectPosition: pos }}
-            />
+            {idx === 0 ? (
+              <>
+                <img
+                  className="cinema-poster"
+                  src="/assets/layers/scene-01/bg-plate-clean.webp"
+                  alt=""
+                  loading="eager"
+                  decoding="sync"
+                  style={{ objectPosition: pos }}
+                />
+                <Scene01Pixi
+                  localProgressRef={scene01LocalRef}
+                  onReady={() => markReady(0)}
+                />
+              </>
+            ) : (
+              <>
+                {/* Crisp 1600x900 painted plate ALWAYS visible underneath — zero black flash ever */}
+                <img
+                  className="cinema-poster"
+                  src={seq.poster}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                  style={{ objectPosition: pos }}
+                />
 
-            {!reducedMotion && (
-              <video
-                ref={(el) => {
-                  videoRefs.current[idx] = el;
-                }}
-                className="cinema-video-layer"
-                src={seq.videoSrc}
-                poster={seq.poster}
-                muted
-                playsInline
-                preload={preload}
-                onLoadedData={() => markReady(idx)}
-                onCanPlay={() => markReady(idx)}
-                style={{
-                  objectPosition: pos,
-                  opacity: videoReady ? 1 : 0,
-                }}
-              />
+                {!reducedMotion && (
+                  <video
+                    ref={(el) => {
+                      videoRefs.current[idx] = el;
+                    }}
+                    className="cinema-video-layer"
+                    src={seq.videoSrc}
+                    poster={seq.poster}
+                    muted
+                    playsInline
+                    preload={initialPreload}
+                    onLoadedData={() => markReady(idx)}
+                    onCanPlay={() => markReady(idx)}
+                    style={{
+                      objectPosition: pos,
+                      opacity: 0,
+                    }}
+                  />
+                )}
+              </>
             )}
           </div>
         );

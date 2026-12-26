@@ -121,8 +121,8 @@ export function Experience() {
         progressRef.current = p;
         setScrollProgress(p);
 
-        // Fade opening title gently during the first sequence
-        const heroAlpha = Math.max(0, 1 - p / 0.085);
+        // Fade opening title cleanly before Chapter 01 caption enters
+        const heroAlpha = Math.max(0, 1 - p / 0.045);
         setHeroOpacity(heroAlpha);
 
         // Keep chapter caption clean inside each sequence, softer near crossfades
