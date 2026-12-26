@@ -1,0 +1,9 @@
+test-results
+playwright-report
+public/assets/frames
+public/assets/cinematic
+public/assets/cinematic-hq
+public/assets/references
+scripts/__pycache__
+dist
+node_modules

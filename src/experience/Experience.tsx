@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { AmbientAudio } from "../components/AmbientAudio";
 import { Chrome } from "../components/Chrome";
 import { CinemaStage } from "../components/CinemaStage";
@@ -23,16 +29,24 @@ export function Experience() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [shareNote, setShareNote] = useState("");
-  const [chapterOpacity, setChapterOpacity] = useState(0);
-  const [heroOpacity, setHeroOpacity] = useState(1);
-
-  const handleInitialReady = useCallback(() => {
+  const [failed, setFailed] = useState(false);
+  const handlePresent = useCallback((idx: number, p: number) => {
     setIsReady(true);
-  }, []);
-
-  const handleActiveChapter = useCallback((idx: number) => {
     setActiveChapter(idx);
+    setScrollProgress(p);
   }, []);
+  const range = sequenceRanges[activeChapter];
+  const local = (scrollProgress - range.start) / range.span;
+  const heroOpacity =
+    Math.max(0, 1 - local / 0.26) * (activeChapter === 0 ? 1 : 0);
+  const chapterOpacity = Math.max(
+    0,
+    Math.min(
+      1,
+      (local - (activeChapter === 0 ? 0.26 : 0)) / 0.105,
+      (1 - local) / 0.13,
+    ),
+  );
 
   // Mute global sound cleanly when user plays the trailer
   const handleTrailerPlay = useCallback(() => {
@@ -48,36 +62,49 @@ export function Experience() {
 
   const handleToggleSound = useCallback(async () => {
     const next = !soundEnabled;
-    setSoundEnabled(next);
+
     const audio = audioRef.current;
     if (!audio) return;
     if (next) {
       handleAudioPlay();
       audio.loop = true;
-      audio.volume = 0.55;
+      audio.muted = false;
+      if (!audio.volume) audio.volume = 0.55;
       try {
         await audio.play();
       } catch {
-        // Audio playback may be blocked until gesture; AmbientAudio still honors toggle.
+        setSoundEnabled(false);
       }
     } else {
       audio.pause();
     }
   }, [soundEnabled, handleAudioPlay]);
 
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    const sync = () =>
+      setSoundEnabled(!el.paused && !el.muted && el.volume > 0);
+    const events = ["playing", "pause", "volumechange", "ended"];
+    events.forEach((name) => el.addEventListener(name, sync));
+    return () => events.forEach((name) => el.removeEventListener(name, sync));
+  }, []);
+
   const jumpToChapter = useCallback((idx: number) => {
     const journey = journeyRef.current;
     if (!journey) return;
     const range = sequenceRanges[idx];
     if (!range) return;
-    const targetProgress = range.start + range.span * 0.12;
+    const targetProgress = range.start + range.span * (idx === 0 ? 0.47 : 0.17);
     const scrollable = journey.offsetHeight - window.innerHeight;
     const top = journey.offsetTop + Math.max(0, scrollable) * targetProgress;
-    window.scrollTo({ top, behavior: "smooth" });
+    window.scrollTo({ top, behavior: "instant" });
   }, []);
 
   const skipToTrailer = useCallback(() => {
-    document.getElementById("premiere")?.scrollIntoView({ behavior: "smooth" });
+    document
+      .getElementById("premiere")
+      ?.scrollIntoView({ behavior: "instant" });
   }, []);
 
   const handleShare = useCallback(async () => {
@@ -93,8 +120,9 @@ export function Experience() {
         setShareNote("Shared.");
         return;
       }
-    } catch {
-      // User cancelled or share unsupported; fall back to clipboard.
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      // Fall back to copying the link when sharing is unsupported.
     }
     try {
       await navigator.clipboard.writeText(url);
@@ -111,6 +139,29 @@ export function Experience() {
     const releaseEl = releaseRef.current;
     if (!journey || !releaseEl) return;
 
+    // Some browsers attempt native restoration while the React root is
+    // still empty. Only restore this tab's saved offset on an actual reload.
+    const key = "yugen-position";
+    const savePosition = () => {
+      try {
+        sessionStorage.setItem(key, String(window.scrollY));
+      } catch {
+        // The browser's native restoration still works with storage disabled.
+      }
+    };
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (navigation?.type === "reload") {
+      try {
+        const top = Number(sessionStorage.getItem(key));
+        if (top > 0) window.scrollTo({ top, behavior: "instant" });
+      } catch {
+        // Storage may be disabled in embedded views.
+      }
+    }
+    window.addEventListener("pagehide", savePosition);
+
     const stJourney = ScrollTrigger.create({
       trigger: journey,
       start: "top top",
@@ -119,46 +170,34 @@ export function Experience() {
       onUpdate: (self) => {
         const p = self.progress;
         progressRef.current = p;
-        setScrollProgress(p);
-
-        // Fade opening title cleanly before Chapter 01 caption enters
-        const heroAlpha = Math.max(0, 1 - p / 0.045);
-        setHeroOpacity(heroAlpha);
-
-        // Keep chapter caption clean inside each sequence, softer near crossfades
-        let local = 0;
-        let span = 1;
-        for (const r of sequenceRanges) {
-          if (p <= r.end) {
-            local = r.span > 0 ? (p - r.start) / r.span : 0;
-            span = r.span;
-            break;
-          }
-        }
-        const edgeFade = Math.min(1, local / 0.14, (1 - local) / 0.14);
-        const capAlpha = p < 0.065 ? 0 : (span > 0 ? Math.max(0, Math.min(1, edgeFade)) : 1);
-        setChapterOpacity(capAlpha);
       },
     });
 
+    progressRef.current = stJourney.progress;
     const stRelease = ScrollTrigger.create({
       trigger: releaseEl,
-      start: "top 45%",
+      start: "top bottom",
       end: "top 5%",
       scrub: true,
       onUpdate: (self) => {
         backdropDimRef.current = self.progress;
-        setInReleaseSection(self.progress > 0.4);
+        setInReleaseSection(self.progress > 0.15);
       },
     });
 
-    const refresh = () => ScrollTrigger.refresh();
+    const refresh = () => {
+      ScrollTrigger.refresh();
+      progressRef.current = stJourney.progress;
+      backdropDimRef.current = stRelease.progress;
+      setInReleaseSection(stRelease.progress > 0.15);
+    };
     window.addEventListener("load", refresh);
     const raf = window.requestAnimationFrame(refresh);
 
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener("load", refresh);
+      window.removeEventListener("pagehide", savePosition);
       stJourney.kill();
       stRelease.kill();
     };
@@ -168,7 +207,14 @@ export function Experience() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey
+      )
+        return;
       if (e.key === "]") {
         jumpToChapter(Math.min(filmSequences.length - 1, activeChapter + 1));
       } else if (e.key === "[") {
@@ -183,12 +229,11 @@ export function Experience() {
 
   return (
     <div className="film-app">
-      {/* Full-native-resolution (1280x720 @ 24 FPS) hardware-accelerated cinema stage */}
       <CinemaStage
         progressRef={progressRef}
         backdropDimRef={backdropDimRef}
-        onInitialReady={handleInitialReady}
-        onActiveChapter={handleActiveChapter}
+        onPresent={handlePresent}
+        onFailure={setFailed}
       />
 
       {/* Optional procedural atmospheric wind bed layered under the real score */}
@@ -202,7 +247,14 @@ export function Experience() {
         <div className="film-loader-inner">
           <p className="film-loader-ja">{release.titleJa}</p>
           <p className="film-loader-title">{release.title}</p>
-          <p className="film-loader-hint">Opening film…</p>
+          <p className="film-loader-hint">
+            {failed ? "The artwork couldn’t load." : "Opening film…"}
+          </p>
+          {failed && (
+            <button className="chrome-pill" onClick={() => location.reload()}>
+              Retry
+            </button>
+          )}
           <button
             type="button"
             className="chrome-pill chrome-pill--ghost"
@@ -216,6 +268,11 @@ export function Experience() {
         </div>
       </div>
 
+      {isReady && failed && !inReleaseSection && (
+        <button className="retry" onClick={() => location.reload()}>
+          Chapter unavailable · Retry
+        </button>
+      )}
       <Chrome
         activeChapter={activeChapter}
         inReleaseSection={inReleaseSection}
@@ -237,6 +294,7 @@ export function Experience() {
           <div className="film-stage-sticky">
             {/* Opening title lockup — floats cleanly over Sequence 01 and fades as you scroll */}
             <div
+              aria-hidden={heroOpacity <= 0.1}
               className="film-hero-overlay"
               style={{
                 opacity: heroOpacity,
@@ -244,7 +302,7 @@ export function Experience() {
               }}
             >
               <p className="film-hero-eyebrow">
-                {release.film.year} · {release.film.genre} · {release.titleJa}
+                An animated short · {release.film.year}
               </p>
               <h1 className="film-hero-title">{release.title}</h1>
               <p className="film-hero-subtitle">{release.subtitle}</p>
@@ -252,25 +310,28 @@ export function Experience() {
                 <button
                   type="button"
                   className="film-cta"
-                  onClick={() => jumpToChapter(1)}
+                  tabIndex={heroOpacity > 0.1 ? 0 : -1}
+                  onClick={() => jumpToChapter(0)}
                 >
                   Begin Journey
                 </button>
                 <button
                   type="button"
                   className="film-cta film-cta--ghost"
+                  tabIndex={heroOpacity > 0.1 ? 0 : -1}
                   onClick={skipToTrailer}
                 >
                   Watch Trailer
                 </button>
               </div>
               <p className="film-scroll-cue" aria-hidden="true">
-                Scroll ↓
+                Scroll to board
               </p>
             </div>
 
             {/* Minimal poetic chapter overlay — visuals carry the story */}
             <div
+              data-scene={activeChapter + 1}
               className={`film-chapter-overlay${current.tone === "dawn" ? " is-dawn" : ""}`}
               style={{
                 opacity: inReleaseSection ? 0 : chapterOpacity,
@@ -299,7 +360,7 @@ export function Experience() {
             aria-labelledby="return-heading"
           >
             <div className="return-inner">
-              <p className="world-tag">08 · The Return</p>
+              <p className="world-tag">The Return · Credits</p>
               <h2 className="closing-line" id="return-heading">
                 {release.closingLine}
               </h2>
@@ -338,6 +399,16 @@ export function Experience() {
                 </button>
                 <a
                   className="return-btn return-btn--ghost"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    videoRef.current?.pause();
+                    window.scrollTo({ top: 0, behavior: "instant" });
+                    history.replaceState(
+                      null,
+                      "",
+                      location.pathname + location.search,
+                    );
+                  }}
                   href="#film-journey"
                 >
                   Replay Film

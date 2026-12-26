@@ -1,111 +1,64 @@
-import { memo, useRef } from "react";
-import {
-  coverPoint,
-  drawCover,
-  drawGlow,
-  drawMistBand,
-  drawSteamPlume,
-  drawTrainUnit,
-  loadCachedImage,
-  useChapterLoop,
-} from "./shared";
+import { type Shot, glow, mist, ease, train, wash, billow } from "./shared";
+import { express, rail } from "./rail";
 
-type Props = { localProgressRef: React.MutableRefObject<number> };
+const valley = rail([
+  [863, 451],
+  [881, 458],
+  [905, 464],
+  [956, 475],
+  [1003, 485],
+  [1052, 494],
+  [1094, 505],
+  [1122, 515],
+  [1146, 531],
+  [1156, 547],
+]);
 
-/**
- * Chapter 07 — First Light (Interactive Sunrise Return & Conclusion).
- *
- * Independent layers:
- * - Static early-morning Japanese valley & Sora standing ready (`scene-08-sunrise.webp`)
- * - Scroll-driven night-to-golden-sunrise lighting progression (cool indigo dusk lifts
- *   smoothly into warm golden-hour sun rays!)
- * - Independently departing Tsukikage train receding along the valley ridge
- * - Lantern glow slowly fading/extinguishing at dawn as the journey concludes
- * - Distant flying bird flock, drifting morning valley mist & golden sunrise dust motes.
- */
-export const Chapter07FirstLight = memo(function Chapter07FirstLight({
-  localProgressRef,
-}: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const bg = loadCachedImage("/assets/scenes/scene-08-sunrise.webp");
-  const loco = loadCachedImage("/assets/layers/scene-01/locomotive.png");
-  const coach = loadCachedImage("/assets/layers/scene-01/carriage.png");
-
-  const birds = useRef(
-    Array.from({ length: 6 }, (_, i) => ({
-      x: 0.1 + i * 0.14,
-      y: 0.16 + (i % 3) * 0.055,
-      speed: 0.022 + (i % 2) * 0.008,
-      span: 5.5 + (i % 3) * 2.2,
-      p: Math.random() * Math.PI * 2,
-    })),
-  );
-
-  useChapterLoop(canvasRef, localProgressRef, (ctx, vw, vh, t, p, isMobile) => {
-    const focalX = isMobile ? 0.34 : 0.42;
-    const focalY = 0.46;
-    const zoom = 1.0 + p * 0.04;
-
-    ctx.fillStyle = "#2b2226";
-    ctx.fillRect(0, 0, vw, vh);
-    drawCover(ctx, bg, vw, vh, focalX, focalY, zoom);
-
-    // 1. Scroll-driven night-to-dawn lighting progression
-    if (p < 0.72) {
-      const cool = 1 - p / 0.72;
-      ctx.fillStyle = `rgba(18, 28, 62, ${cool * 0.34})`;
-      ctx.fillRect(0, 0, vw, vh);
-    }
-    const sun = coverPoint(bg, vw, vh, focalX, focalY, zoom, 0.67, 0.4);
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    drawGlow(
-      ctx,
-      sun.x,
-      sun.y,
-      360 * sun.scale,
-      `rgba(255, 218, 152, ${0.14 + p * 0.32})`,
+export const Chapter07FirstLight: Shot = {
+  assets: ["/assets/layers/sunrise.webp", train],
+  camera: (p) => [792 - 36 * p, 457, 1.085 - 0.08 * p, 962 - 56 * p],
+  paint(c, [bg, engine], t, p) {
+    c.drawImage(bg, 0, 0);
+    billow(c, bg, 0, 513, 287, 387, (u) => Math.sin(t * 2.45 + u * 4) * 6);
+    billow(c, bg, 762, 709, 838, 191, (u) => Math.sin(t * 2.07 + u * 6) * 4);
+    billow(c, bg, 259, 282, 153, 164, (u) => Math.sin(t * 2.47 + u * 5) * 4);
+    billow(c, bg, 345, 142, 137, 183, (u) => Math.sin(t * 1.8 + u * 4) * 2);
+    const away = 1 - (1 - p) ** 1.32;
+    express(
+      c,
+      engine,
+      t,
+      valley,
+      975 - 91 * away,
+      34 - 14 * away,
+      0.048,
+      0.71,
+      "dawn",
     );
-    ctx.restore();
-
-    // 2. Independently departing Tsukikage train receding gently toward the sunrise ridge
-    const tx = 0.58 + p * 0.16;
-    const ty = 0.71 - p * 0.14;
-    const tp = coverPoint(bg, vw, vh, focalX, focalY, zoom, tx, ty);
-    const tScale = Math.max(0.06, (0.14 - p * 0.075) * tp.scale);
-    drawSteamPlume(ctx, tp.x, tp.y - 70 * tScale, t, tScale * 3.8, 0.28, 1);
-    drawTrainUnit(ctx, loco, coach, tp.x, tp.y, tScale, -0.14, 0.9, 0.35 * (1 - p), 0, true);
-
-    // 3. Sora's lantern glow smoothly dims toward dawn as the journey concludes
-    const lantern = coverPoint(bg, vw, vh, focalX, focalY, zoom, 0.34, 0.72);
-    const lAlpha = Math.max(0, 0.52 * (1 - p * 1.15));
-    if (lAlpha > 0.01) {
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      drawGlow(ctx, lantern.x, lantern.y, 58 * lantern.scale, `rgba(255, 206, 118, ${lAlpha})`);
-      ctx.restore();
+    mist(c, t + 7 * p, 486, "#ffefd92b", -8);
+    mist(c, t + p * 6, 571, "#fff6cf30", 16, 1.2);
+    for (let i = 0; i < 8; i++) {
+      const x = 1616 - ((i * 51 + t * 24 + 266 * p) % 1660);
+      const y =
+        232 + 29 * Math.sin(i * 4) + 7 * Math.sin(t * 0.87 + i) - 62 * p;
+      const f = 7 * Math.sin(5 * t + i * 3);
+      c.save();
+      c.translate(x, y);
+      c.rotate(0.15 * Math.sin(t + i));
+      c.beginPath();
+      c.moveTo(-12, f);
+      c.quadraticCurveTo(-5, f * 0.3 - 5, 0, 0);
+      c.quadraticCurveTo(6, f * 0.3 - 6, 12, f);
+      c.quadraticCurveTo(6, f * 0.3 - 3, 0, 3);
+      c.quadraticCurveTo(-6, f * 0.3 - 2, -12, f);
+      c.fillStyle = "#583a3378";
+      c.fill();
+      c.restore();
     }
-
-    // 4. Drifting morning valley mist
-    for (let i = 0; i < 3; i++) {
-      const mx = (((i * 0.44 + t * 0.01) % 1.4) - 0.2) * vw;
-      drawMistBand(ctx, mx, vh * (0.64 + i * 0.08), vw * 0.48, vh * 0.14, "rgba(255, 238, 206, 0.18)");
-    }
-
-    // 5. Distant flying bird flock across the golden sky
-    ctx.strokeStyle = "rgba(86, 62, 46, 0.58)";
-    ctx.lineWidth = 1.25;
-    for (const b of birds.current) {
-      const bx = (((b.x + t * b.speed) % 1.2) - 0.1) * vw;
-      const by = (b.y + Math.sin(t * 1.1 + b.p) * 0.012) * vh;
-      const flap = Math.sin(t * 7.2 + b.p) * (b.span * 0.52);
-      ctx.beginPath();
-      ctx.moveTo(bx - b.span, by + flap);
-      ctx.quadraticCurveTo(bx - b.span * 0.45, by - 2.4, bx, by);
-      ctx.quadraticCurveTo(bx + b.span * 0.45, by - 2.4, bx + b.span, by + flap);
-      ctx.stroke();
-    }
-  });
-
-  return <canvas ref={canvasRef} className="chapter-canvas" aria-hidden="true" />;
-});
+    const day = ease(p * 1.34);
+    wash(c, "rgba(20,34,80," + 0.51 * (1 - day) + ")");
+    glow(c, 558, 642, 84, "rgba(255,192,86," + 0.74 * (1 - day) + ")");
+    c.globalCompositeOperation = "screen";
+    glow(c, 1070, 343, 231 + 116 * day, "rgba(255,207,118," + day * 0.4 + ")");
+  },
+};

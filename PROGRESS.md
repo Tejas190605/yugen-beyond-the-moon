@@ -1,31 +1,29 @@
-# YŪGEN progress
+# YŪGEN production notes
 
-Updated: 2026-12-26
+Branch `cinematic-video-v3`. The pre-takeover snapshot is `checkpoint-before-yugen-corrections` at `ccc26aa`. The earlier `checkpoint-before-7scene-pixi` tag at `c53dd01` remains in place.
 
-## Final Release Status (Branch `cinematic-video-v3`)
+## Seven chapters
 
-- **All 8 real AI-animated clips** generated via Google Flow (**Omni 1.2 Flash**, `16:9`, `720p`, `168 / 800` credits used, **`632` remaining**), trimmed cleanly, and encoded as short-GOP scroll-scrubbing MP4s (`-g 6 -keyint_min 6 -sc_threshold 0 -an -movflags +faststart`).
-- **Total real animated footage:** **`53.88s`** across all 8 scenes.
-- **Official Concept Teaser (`yugen-teaser-v2.mp4`):** **`48.0s`**, **`13.93 MB`**, edited from all 8 real animated clips with crossfades synced to our procedural D♭ major score (`yugen-score.mp3`). Old slideshow `yugen-teaser.mp4` removed.
-- **Build:** `tsc --noEmit && vite build` **PASS** (`0` errors; `index.js` `104.71 kB` gzip, `index.css` `7.07 kB` gzip).
-- **Secret scan:** Clean (`0` exposed credentials).
-- **GitHub:** Requires `gh auth refresh -h github.com` (keyring token expired for `Tejas190605`).
-- **Vercel:** Deploying live via authenticated CLI (`tejas190605`).
+| Chapter | Interactive action | Ambient details |
+| --- | --- | --- |
+| 01 · The Last Train | The engine, tender and two coaches approach along the straight platform. Sora stands on the platform with a swinging lamp. | Breath, scarf and hair, smoke, beam, rail shine, grasses, clouds, valley mist and fireflies |
+| 02 · No. 09 Tsukikage | Three window masks separate the carriage from passing mountains, trees, poles and wires. | Sway, blink with reflection, breath, hair and scarf, lantern, passing light and dust |
+| 03 · The Memory Sea | The train follows the viaduct behind the stone lanterns. | Fish schools, pulsing jellyfish, tentacles, bubbles, surface refraction, caustics, haze and kelp |
+| 04 · The Bridge of Returns | Sora lifts her forearm. The lamp handle follows her grip to 42% and then separates as her arm lowers. | Moving hair and scarf, petals, water shimmer, ripples and reflected light |
+| 05 · Above the Clouds | The train crosses the sky viaduct as the camera pulls back. | Waterfalls, steam and near and distant clouds |
+| 06 · Beyond the Moon | Lantern light disperses toward the turning brass wheel, the moon brightens and the doorway lights up. | Stars, scarf, hair and water movement |
+| 07 · First Light | The train recedes along the far leg of the curve while the valley warms and the lantern dims. | Birds, mist, steam, hair, scarf and grasses |
 
-## Clips (`C:\Yugen\public\assets\cinematic\`)
-| File | Size | Duration | Mode |
-| :--- | :---: | :---: | :---: |
-| `01-invitation.mp4` | `2.26 MB` | `5.88s` | `idle-loop` |
-| `02-station.mp4` | `2.90 MB` | `8.00s` | `scroll-scrub` |
-| `03-carriage.mp4` | `2.90 MB` | `8.00s` | `scroll-scrub` |
-| `04-underwater.mp4` | `2.79 MB` | `6.00s` | `scroll-scrub` |
-| `05-sakura.mp4` | `2.96 MB` | `6.00s` | `scroll-scrub` |
-| `06-islands.mp4` | `2.70 MB` | `6.00s` | `scroll-scrub` |
-| `07-observatory.mp4` | `3.06 MB` | `8.00s` | `scroll-scrub` |
-| `08-return.mp4` | `2.63 MB` | `6.00s` | `idle-loop` |
+## Verification
 
-## Honest Limitations
-- Google Flow visible watermark is enabled and required in this region.
-- Clip 01 starts at `2.1s` (cleanly trimmed locally to remove initial turnaround-sheet morph).
-- Native video clips are `16:9` (`1280×720`); mobile portrait frames them using tuned `object-position`.
-- Chromium QA pass interrupted by overnight server restart; re-run post-deploy verification on live URL.
+- TypeScript and Vite production build passed. The initial repository had no automated test command. The two Python browser scripts in this branch add repeatable checks.
+- Chromium desktop and emulated mobile screenshots cover five positions per chapter, with additional checks at tablet and phone landscape sizes. Review included the vehicle contact line, carriage mask edges, lantern separation and foreground occlusion. The scripts also capture release sections.
+- The production preview passed direct chapter and keyboard navigation, close forward and reverse boundary crossings, distant seeks, reloads, trailer playback and desktop fullscreen, soundtrack seeking, mutual pause, byte comparisons for poster and MP3 downloads, simulated clipboard fallback and replay.
+- Tested Chromium with WebGL available and disabled, reduced motion, 110 ms latency and an 820,000 byte/s download cap. A separate held-request test compared the entire outgoing canvas before and during the missing island image.
+- The recording is a silent automated scroll. Review the supplied evidence in the local `test-results` directory. Captures and older video/frame experiments are excluded from the Vercel upload.
+
+## Scope
+
+The experience is a layered illustration. Sora uses cutout animation at the station and bridge, with local painted motion in the carriage, observatory and valley. The train uses a common perspective-projected illustration. Wheel highlights move while the mechanical linkage remains painted. The arm pivots at the elbow and the hand retains the drawn grip. Portrait screens use colour-matched margins to retain the action. Physical phones, Safari and Firefox were outside the Chromium test matrix. The optional media player uses the existing pre-rendered concept trailer and procedural score.
+
+See [artwork edits](ARTWORK_EDITS.md) for filenames, sources and prompts. The original planning and clip documents describe earlier milestones.

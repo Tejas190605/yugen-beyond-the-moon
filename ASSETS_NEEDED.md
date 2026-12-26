@@ -1,3 +1,5 @@
+> Historical planning document. See [production notes](PROGRESS.md) and [artwork edits](ARTWORK_EDITS.md) for the current seven-chapter implementation.
+
 # YŪGEN artwork needed
 
 The workspace contains no finished scene artwork. Current SVG/CSS/Canvas illustrations are temporary layout and motion stand-ins. Keep the generated art free of text, logos, watermarks, UI, and embedded titles; render all copy in HTML.

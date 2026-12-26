@@ -1,244 +1,262 @@
-import { memo, useCallback, useEffect, useRef } from "react";
-import { filmSequences, sequenceRanges } from "../config/filmSequences";
+import { memo, useEffect, useRef } from "react";
+import { sequenceRanges } from "../config/filmSequences";
 import { Chapter02Carriage } from "../scenes/chapters/Chapter02Carriage";
 import { Chapter03MemorySea } from "../scenes/chapters/Chapter03MemorySea";
 import { Chapter04Bridge } from "../scenes/chapters/Chapter04Bridge";
 import { Chapter05Clouds } from "../scenes/chapters/Chapter05Clouds";
 import { Chapter06Observatory } from "../scenes/chapters/Chapter06Observatory";
 import { Chapter07FirstLight } from "../scenes/chapters/Chapter07FirstLight";
-import { Scene01Pixi } from "./Scene01Pixi";
+import {
+  clamp,
+  ease,
+  prepare,
+  type Context,
+  type Art,
+  type Shot,
+} from "../scenes/chapters/shared";
+import { Chapter01Station } from "./Scene01Pixi";
 
-type CinemaStageProps = {
-  /** Normalized scroll progress through #film-journey [0..1]. */
+const shots = [
+  Chapter01Station,
+  Chapter02Carriage,
+  Chapter03MemorySea,
+  Chapter04Bridge,
+  Chapter05Clouds,
+  Chapter06Observatory,
+  Chapter07FirstLight,
+];
+
+function render(c: Context, shot: Shot, art: Art[], time: number, p: number) {
+  const { width: w, height: h } = c.canvas;
+  const narrow = w / h < 1.15;
+  const [cx, cy, zoom, minWidth] = shot.camera(p, narrow);
+  const scale = Math.min(
+    h / 673,
+    Math.max(
+      (w / 1600) * Math.min(zoom, 1.14),
+      Math.min((h / 900) * zoom, w / minWidth),
+    ),
+  );
+  const width = 1600 * scale,
+    height = 900 * scale;
+  const x =
+    width < w
+      ? (w - width) / 2
+      : Math.min(0, Math.max(w - width, w / 2 - cx * scale));
+  const margin = Math.max(0, (h - height) / 2);
+  const y = margin || Math.min(0, Math.max(h - height, h / 2 - cy * scale));
+  c.save();
+  if (margin || x > 0) {
+    c.fillStyle = "#080f21";
+    c.fillRect(0, 0, w, h);
+  }
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  c.beginPath();
+  c.rect(0, 0, 1600, 900);
+  c.clip();
+  shot.paint(c, art, time, p, narrow);
+  c.restore();
+  if (margin) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    const edge = margin / h;
+    const fade = Math.min(0.1, (height / h) * 0.13);
+    const palette = [
+      "#112d51",
+      "#402836",
+      "#064254",
+      "#442d50",
+      "#493e51",
+      "#1a2441",
+      "#613f43",
+    ][shots.indexOf(shot)];
+    g.addColorStop(0, "#080f21");
+    g.addColorStop(edge, palette);
+    g.addColorStop(edge + fade, "transparent");
+    g.addColorStop(1 - edge - fade, "transparent");
+    g.addColorStop(1 - edge, palette);
+    g.addColorStop(1, "#080f21");
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 178; i++) {
+      const sy = (i * i * 0.03781) % 1;
+      if (sy < edge || sy > 1 - edge) {
+        c.fillStyle = "rgba(217,221,250," + (0.21 + 0.12 * Math.sin(i)) + ")";
+        c.fillRect(w * ((i * 0.6241) % 1), h * sy, 1.1, 1.1);
+      }
+    }
+  }
+  c.restore();
+}
+
+type Props = {
   progressRef: React.MutableRefObject<number>;
-  /** Smooth veil opacity as user transitions into Screening Room / Credits [0..1]. */
   backdropDimRef: React.MutableRefObject<number>;
-  /** Fires once the opening scene is mounted and ready. */
-  onInitialReady?: () => void;
-  /** Fires whenever the active story chapter changes. */
-  onActiveChapter?: (index: number) => void;
+  onPresent: (chapter: number, progress: number) => void;
+  onFailure: (failed: boolean) => void;
 };
 
-/**
- * Permanently mounted, zero-flicker interactive chapter host.
- *
- * Renders all 7 dedicated scene modules (no video substitutes, no AmbientAtmosphere
- * crutches, no React re-renders inside scroll/rAF):
- *   - Ch 01: `Scene01Pixi` (PixiJS/WebGL 2.5D world)
- *   - Ch 02: `Chapter02Carriage` (masked window scenery, vibration, highlights, lantern)
- *   - Ch 03: `Chapter03MemorySea` (moving train on viaduct, fish, jellyfish, bubbles, rays)
- *   - Ch 04: `Chapter04Bridge` (scroll-driven lantern release, water ripples, petals)
- *   - Ch 05: `Chapter05Clouds` (moving train on sky viaduct, multi-depth clouds, pull-out)
- *   - Ch 06: `Chapter06Observatory` (rotating brass arc, ascending memory lights, moon bloom)
- *   - Ch 07: `Chapter07FirstLight` (dawn lighting shift, departing train, lantern dim, birds)
- */
 export const CinemaStage = memo(function CinemaStage({
   progressRef,
   backdropDimRef,
-  onInitialReady,
-  onActiveChapter,
-}: CinemaStageProps) {
-  const layerRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const veilRef = useRef<HTMLDivElement>(null);
-  const initialReportedRef = useRef(false);
-
-  // Per-chapter local progress refs (zero React state updates during scrolling!)
-  const p0 = useRef(0);
-  const p1 = useRef(0);
-  const p2 = useRef(0);
-  const p3 = useRef(0);
-  const p4 = useRef(0);
-  const p5 = useRef(0);
-  const p6 = useRef(0);
-  const chapterProgressRefs = useRef([p0, p1, p2, p3, p4, p5, p6]);
-
-  const handleScene01Ready = useCallback(() => {
-    if (!initialReportedRef.current) {
-      initialReportedRef.current = true;
-      onInitialReady?.();
+  onPresent,
+  onFailure,
+}: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const veil = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const screen = canvas.current!;
+    const output = screen.getContext("2d", { alpha: false });
+    if (!output) {
+      onFailure(true);
+      return;
     }
-  }, [onInitialReady]);
-
-  // Safety release so loader never traps users on slow GPUs
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (!initialReportedRef.current) {
-        initialReportedRef.current = true;
-        onInitialReady?.();
-      }
-    }, 2400);
-    return () => window.clearTimeout(timer);
-  }, [onInitialReady]);
-
-  // Single 60Hz rAF loop feeding all 7 chapter progress refs & guaranteed-opaque crossfades
-  useEffect(() => {
-    let disposed = false;
-    let rafId = 0;
-    let smoothProgress = progressRef.current;
-    let lastChapter = -1;
-    let lastSettled = 0;
-    const CROSSFADE = 0.04;
-
-    const tick = () => {
-      if (disposed) return;
-
-      const target = Math.max(0, Math.min(1, progressRef.current));
-      smoothProgress += (target - smoothProgress) * 0.16;
-      if (Math.abs(target - smoothProgress) < 0.00025) {
-        smoothProgress = target;
-      }
-
-      // Update every chapter's normalized local progress ref directly
-      for (let i = 0; i < sequenceRanges.length; i++) {
-        const r = sequenceRanges[i];
-        const lp =
-          r.span > 0
-            ? Math.max(0, Math.min(1, (smoothProgress - r.start) / r.span))
-            : 0;
-        chapterProgressRefs.current[i].current = lp;
-      }
-
-      let current = sequenceRanges.length - 1;
-      for (let i = 0; i < sequenceRanges.length; i++) {
-        if (smoothProgress <= sequenceRanges[i].end) {
-          current = i;
-          break;
-        }
-      }
-
-      if (current !== lastChapter) {
-        lastChapter = current;
-        onActiveChapter?.(current);
-      }
-
-      // Guaranteed-opaque base crossfade (combined opacity can never drop below 1.0)
-      const range = sequenceRanges[current];
-      let overlayIdx = -1;
-      let overlayAlpha = 0;
-
-      const distToEnd = range.end - smoothProgress;
-      const distFromStart = smoothProgress - range.start;
-
-      if (current < sequenceRanges.length - 1 && distToEnd < CROSSFADE) {
-        const blend = 1 - Math.max(0, distToEnd / CROSSFADE);
-        overlayIdx = current + 1;
-        overlayAlpha = blend * blend * (3 - 2 * blend);
-      } else if (current > 0 && distFromStart < CROSSFADE) {
-        const blend = 1 - Math.max(0, distFromStart / CROSSFADE);
-        overlayIdx = current - 1;
-        overlayAlpha = blend * blend * (3 - 2 * blend);
-      }
-
-      if (overlayIdx === -1 || overlayAlpha < 0.99) {
-        lastSettled = current;
-      }
-
-      for (let i = 0; i < filmSequences.length; i++) {
-        const layer = layerRefs.current[i];
-        if (!layer) continue;
-        if (i === lastSettled) {
-          layer.style.opacity = "1";
-          layer.style.zIndex = "2";
-        } else if (i === overlayIdx && overlayAlpha > 0.002) {
-          layer.style.opacity = overlayAlpha.toFixed(3);
-          layer.style.zIndex = "3";
-        } else {
-          layer.style.opacity = "0";
-          layer.style.zIndex = "1";
-        }
-      }
-
-      const veil = veilRef.current;
-      if (veil) {
-        const dim = Math.max(0, Math.min(1, backdropDimRef.current));
-        veil.style.opacity = (dim * 0.88).toFixed(3);
-      }
-
-      rafId = window.requestAnimationFrame(tick);
+    const frame = document
+      .createElement("canvas")
+      .getContext("2d", { alpha: false })!;
+    const old = document
+      .createElement("canvas")
+      .getContext("2d", { alpha: false })!;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    let disposed = false,
+      raf = 0,
+      active = -1,
+      lastP = -1,
+      lastDim = -1,
+      cut = -Infinity,
+      lastTime = 0;
+    let dirty = true,
+      failed = false,
+      clock = 0,
+      published = -1;
+    const ready: Art[][] = [];
+    const errors = new Set<number>();
+    const preload = (i: number, retry = true) => {
+      prepare(shots[i])
+        .then((images) => {
+          if (!disposed) ready[i] = images;
+        })
+        .catch(() => {
+          if (!disposed) {
+            if (retry) preload(i, false);
+            else errors.add(i);
+          }
+        });
     };
-
-    rafId = window.requestAnimationFrame(tick);
+    const current = () =>
+      sequenceRanges.findIndex((r) => progressRef.current <= r.end);
+    const first = Math.max(0, current());
+    preload(first);
+    shots.forEach((_, i) => {
+      if (i !== first) preload(i);
+    });
+    const invalidate = () => {
+      dirty = true;
+    };
+    const observer = new ResizeObserver(invalidate);
+    observer.observe(screen);
+    reduce.addEventListener("change", invalidate);
+    screen.addEventListener("contextrestored", invalidate);
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const target = current();
+      const dim = backdropDimRef.current;
+      if (dim !== lastDim) {
+        veil.current!.style.opacity = String(dim * 0.89);
+        lastDim = dim;
+      }
+      if (failed !== errors.has(target)) {
+        failed = !failed;
+        onFailure(failed);
+      }
+      const dt = Math.min(50, now - lastTime);
+      lastTime = now;
+      if (!ready[target]) {
+        if (cut !== -Infinity) {
+          output.drawImage(frame.canvas, 0, 0);
+          cut = -Infinity;
+          onPresent(active, lastP);
+          published = lastP;
+        }
+        return;
+      }
+      const p = progressRef.current;
+      const change = active !== target;
+      const still = reduce.matches || dim >= 1;
+      if (!dirty && !change && p === lastP && still && cut === -Infinity)
+        return;
+      if (!still) clock += dt / 1000;
+      if (dirty) {
+        const w = screen.clientWidth,
+          h = screen.clientHeight;
+        if (!w || !h) return;
+        const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(2600000 / (w * h)));
+        frame.canvas.width = Math.round(w * dpr);
+        frame.canvas.height = Math.round(h * dpr);
+        dirty = false;
+        cut = -Infinity;
+      }
+      const range = sequenceRanges[target];
+      const local = clamp((p - range.start) / range.span);
+      render(
+        frame,
+        shots[target],
+        ready[target],
+        reduce.matches ? 0 : clock,
+        reduce.matches ? 0.5 : local,
+      );
+      // Only publish finished frames. A short time-based dissolve ends even
+      // when parked at a boundary. Distant seeks cut straight to the target.
+      if (change) {
+        cut = -Infinity;
+        if (
+          active >= 0 &&
+          Math.abs(target - active) === 1 &&
+          !still &&
+          Math.abs(p - lastP) < 0.014
+        ) {
+          old.canvas.width = screen.width;
+          old.canvas.height = screen.height;
+          old.drawImage(screen, 0, 0);
+          cut = now;
+        }
+      }
+      if (
+        screen.width !== frame.canvas.width ||
+        screen.height !== frame.canvas.height
+      ) {
+        screen.width = frame.canvas.width;
+        screen.height = frame.canvas.height;
+      }
+      output.drawImage(frame.canvas, 0, 0);
+      const blend = still ? 1 : ease((now - cut) / 240);
+      if (blend < 1) {
+        output.globalAlpha = 1 - blend;
+        output.drawImage(old.canvas, 0, 0, screen.width, screen.height);
+        output.globalAlpha = 1;
+      } else cut = -Infinity;
+      if (blend >= 0.5 && published !== p) {
+        screen.dataset.chapter = String(target + 1);
+        onPresent(target, p);
+        published = p;
+      }
+      active = target;
+      lastP = p;
+    };
+    raf = requestAnimationFrame(tick);
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(rafId);
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      reduce.removeEventListener("change", invalidate);
+      screen.removeEventListener("contextrestored", invalidate);
     };
-  }, [progressRef, backdropDimRef, onActiveChapter]);
-
+  }, [progressRef, backdropDimRef, onPresent, onFailure]);
   return (
     <div className="cinema-stage" aria-hidden="true">
-      {/* Chapter 01 — Real-time PixiJS/WebGL 2.5D world */}
-      <div
-        ref={(el) => { layerRefs.current[0] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 1, zIndex: 2 }}
-      >
-        <img
-          className="cinema-poster"
-          src="/assets/layers/scene-01/bg-plate-clean.webp"
-          alt=""
-          loading="eager"
-          decoding="sync"
-          style={{ objectPosition: "50% 42%" }}
-        />
-        <Scene01Pixi localProgressRef={p0} onReady={handleScene01Ready} />
-      </div>
-
-      {/* Chapter 02 — Interactive Carriage Interior */}
-      <div
-        ref={(el) => { layerRefs.current[1] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 0, zIndex: 1 }}
-      >
-        <Chapter02Carriage localProgressRef={p1} />
-      </div>
-
-      {/* Chapter 03 — Interactive Memory Sea */}
-      <div
-        ref={(el) => { layerRefs.current[2] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 0, zIndex: 1 }}
-      >
-        <Chapter03MemorySea localProgressRef={p2} />
-      </div>
-
-      {/* Chapter 04 — Interactive Bridge of Returns */}
-      <div
-        ref={(el) => { layerRefs.current[3] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 0, zIndex: 1 }}
-      >
-        <Chapter04Bridge localProgressRef={p3} />
-      </div>
-
-      {/* Chapter 05 — Interactive Above the Clouds */}
-      <div
-        ref={(el) => { layerRefs.current[4] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 0, zIndex: 1 }}
-      >
-        <Chapter05Clouds localProgressRef={p4} />
-      </div>
-
-      {/* Chapter 06 — Interactive Beyond the Moon */}
-      <div
-        ref={(el) => { layerRefs.current[5] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 0, zIndex: 1 }}
-      >
-        <Chapter06Observatory localProgressRef={p5} />
-      </div>
-
-      {/* Chapter 07 — Interactive First Light */}
-      <div
-        ref={(el) => { layerRefs.current[6] = el; }}
-        className="cinema-layer"
-        style={{ opacity: 0, zIndex: 1 }}
-      >
-        <Chapter07FirstLight localProgressRef={p6} />
-      </div>
-
-      {/* Dark veil strictly for Screening Room / Soundtrack contrast */}
-      <div className="cinema-release-veil" ref={veilRef} />
+      <canvas ref={canvas} className="chapter-canvas" />
+      <div className="cinema-release-veil" ref={veil} />
     </div>
   );
 });

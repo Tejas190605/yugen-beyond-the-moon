@@ -52,7 +52,7 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
         video.pause();
       }
     } catch {
-      setHasError(true);
+      if (video.error) setHasError(true);
     }
   };
 
@@ -86,13 +86,18 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
   };
 
   const toggleFullscreen = async () => {
-    const target = frameRef.current ?? videoRef.current;
+    const target = frameRef.current?.parentElement ?? videoRef.current;
     if (!target) return;
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       } else if (target.requestFullscreen) {
         await target.requestFullscreen();
+      } else {
+        (
+          videoRef.current as
+            (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+        )?.webkitEnterFullscreen?.();
       }
     } catch {
       // Fullscreen may be unavailable in some embedded views.
@@ -125,7 +130,8 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
             The Screening Room
           </h2>
           <p className="section-sub">
-            {release.trailerLabel} · {release.film.year} · Fictional concept film
+            {release.trailerLabel} · {release.film.year} · Fictional concept
+            film
           </p>
         </header>
 
@@ -137,7 +143,7 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
                   className="poster-img"
                   src={posterSrc}
                   alt="YŪGEN — Beyond the Moon theatrical poster featuring Sora and the phantom train Tsukikage beneath the ringed full moon"
-                  loading="eager"
+                  loading="lazy"
                   decoding="async"
                 />
               )}
@@ -182,7 +188,9 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
                       setDuration(e.currentTarget.duration || 48);
                       setIsLoading(false);
                     }}
-                    onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                    onTimeUpdate={(e) =>
+                      setCurrentTime(e.currentTarget.currentTime)
+                    }
                     onWaiting={() => setIsLoading(true)}
                     onCanPlay={() => setIsLoading(false)}
                     onError={() => {
@@ -232,7 +240,10 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
             </div>
 
             {isDirectVideo && (
-              <div className="transport-bar" aria-label="Trailer playback controls">
+              <div
+                className="transport-bar"
+                aria-label="Trailer playback controls"
+              >
                 <button
                   type="button"
                   className="transport-btn"
@@ -291,8 +302,8 @@ export function Premiere({ videoRef, onTrailerPlay }: PremiereProps) {
             )}
 
             <p className="player-note">
-              {release.synopsis} Animated concept teaser cut from the film's
-              visual sequences and synchronized to the original procedural score.
+              {release.synopsis} The teaser pairs AI-animated footage with the
+              original score.
             </p>
           </div>
         </div>

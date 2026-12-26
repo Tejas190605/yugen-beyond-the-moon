@@ -1,78 +1,60 @@
-import { memo, useRef } from "react";
-import {
-  coverPoint,
-  drawCover,
-  drawMistBand,
-  drawSteamPlume,
-  drawTrainUnit,
-  loadCachedImage,
-  useChapterLoop,
-} from "./shared";
+import { type Shot, train, mist, billow, glow } from "./shared";
+import { rail, express } from "./rail";
 
-type Props = { localProgressRef: React.MutableRefObject<number> };
-
-/**
- * Chapter 05 — Above the Clouds (Interactive Sky Viaduct).
- *
- * Independent layers:
- * - Static floating islands, waterfalls & stone viaduct (`scene-04c-islands.webp`)
- * - Independently moving articulated Tsukikage train aligned cleanly along the viaduct
- *   with continuous trailing steam plume!
- * - Multiple drifting cloud layers at distinct depths (foreground clouds periodically sweep)
- * - Dramatic scroll-driven upward & outward camera travel revealing the sky scale.
- */
-export const Chapter05Clouds = memo(function Chapter05Clouds({
-  localProgressRef,
-}: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const bg = loadCachedImage("/assets/scenes/scene-04c-islands.webp");
-  const loco = loadCachedImage("/assets/layers/scene-01/locomotive.png");
-  const coach = loadCachedImage("/assets/layers/scene-01/carriage.png");
-
-  useChapterLoop(canvasRef, localProgressRef, (ctx, vw, vh, t, p, isMobile) => {
-    const focalX = isMobile ? 0.5 : 0.52;
-    const focalY = 0.52 - p * 0.06;
-    const zoom = 1.08 - p * 0.07; // expansive pull-out revealing the floating islands!
-
-    ctx.fillStyle = "#2b3b75";
-    ctx.fillRect(0, 0, vw, vh);
-    drawCover(ctx, bg, vw, vh, focalX, focalY, zoom);
-
-    // 1. Distant drifting cloud band
-    for (let i = 0; i < 4; i++) {
-      const cx = (((i * 0.34 + t * 0.012) % 1.4) - 0.2) * vw;
-      drawMistBand(ctx, cx, vh * (0.24 + (i % 2) * 0.16), vw * 0.42, vh * 0.18, "rgba(255, 248, 236, 0.22)");
+const viaduct = rail([
+  [330, 598],
+  [470, 566],
+  [634, 531],
+  [827, 488],
+  [990, 451],
+  [1090, 429],
+  [1170, 405],
+  [1218, 390],
+  [1250, 374],
+]);
+export const Chapter05Clouds: Shot = {
+  assets: ["/assets/layers/islands.webp", train],
+  camera: (p, n) => [
+    n ? 1050 - 377 * p : 917 - 117 * p,
+    434 + 16 * p,
+    1.26 - 0.25 * p,
+    729 + 155 * p,
+  ],
+  paint(c, [bg, engine], t, p) {
+    c.drawImage(bg, 0, 0);
+    billow(
+      c,
+      bg,
+      554,
+      0,
+      658,
+      267,
+      (u) => 8 * Math.sin(t * 0.27 + u * 2) - 29 * p,
+      5,
+    );
+    billow(
+      c,
+      bg,
+      706,
+      306,
+      215,
+      128,
+      (u) => 12 * Math.cos(t * 0.21 + u) - 22 * p,
+      4,
+    );
+    mist(c, t + p * 6, 372, "#fff4df47", 9);
+    const axle = 936 - 489 * p;
+    for (const [x, y, w, h] of [
+      [485, 663, 56, 237],
+      [482, 313, 49, 202],
+      [395, 313, 49, 117],
+      [1237, 445, 41, 119],
+    ]) {
+      billow(c, bg, x, y, w, h, (u) => Math.sin(t * 4 - u * 19) * 0.85, 2);
+      glow(c, x + w * 0.5, y + h, w, "#ffffefa1");
     }
-
-    // 2. Independently moving Tsukikage train gliding across the elevated viaduct!
-    const tx = 0.72 - p * 0.42;
-    const ty = 0.46 + p * 0.14;
-    const tp = coverPoint(bg, vw, vh, focalX, focalY, zoom, tx, ty);
-    const tScale = (0.13 + p * 0.09) * tp.scale;
-    const bob = Math.sin(t * 3.6) * 0.6;
-    drawSteamPlume(ctx, tp.x - 10 * tScale, tp.y - 95 * tScale, t, tScale * 4.2, 0.3, 1);
-    drawTrainUnit(ctx, loco, coach, tp.x, tp.y, tScale, -0.22, 0.94, 0.78, bob);
-
-    // 3. Foreground drifting sunlit cloud wisps sweeping past camera
-    for (let i = 0; i < 3; i++) {
-      const cx = (((i * 0.48 - t * 0.025 + 10) % 1.5) - 0.25) * vw;
-      drawMistBand(ctx, cx, vh * (0.78 + (i % 2) * 0.12), vw * 0.56, vh * 0.24, "rgba(255, 246, 232, 0.28)");
-    }
-
-    // 4. Subtle upper starfield twinkle emerging near end of climb
-    if (p > 0.35) {
-      const sa = Math.min(1, (p - 0.35) / 0.65);
-      for (let i = 0; i < 16; i++) {
-        const sx = ((i * 97.3) % 100) / 100 * vw;
-        const sy = ((i * 31.7) % 32) / 100 * vh;
-        const tw = 0.35 + 0.65 * Math.sin(t * 2.2 + i);
-        ctx.fillStyle = `rgba(255, 250, 240, ${sa * tw * 0.65})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 1.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  });
-
-  return <canvas ref={canvasRef} className="chapter-canvas" aria-hidden="true" />;
-});
+    express(c, engine, t, viaduct, axle, 86 + 89 * p, 0.215, 1.02, "sky");
+    mist(c, t + p * 7, 687, "#fff3df4c", -15, 1.4);
+    mist(c, t + p * 9, 852, "#fff6ec5c", -25, 1.7);
+  },
+};

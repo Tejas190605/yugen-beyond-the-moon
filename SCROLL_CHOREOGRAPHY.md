@@ -1,3 +1,5 @@
+> Historical planning document. See [production notes](PROGRESS.md) and [artwork edits](ARTWORK_EDITS.md) for the current seven-chapter implementation.
+
 # YŪGEN — Beyond the Moon (`幽玄`)
 ## Scroll Choreography & Motion System
 

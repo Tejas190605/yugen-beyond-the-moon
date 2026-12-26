@@ -38,7 +38,7 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
       .then((data) => {
         if (!active || !data || !Array.isArray(data.peaks)) return;
         const normalized = data.peaks.map((p: number) =>
-          Math.max(0.1, Math.min(1, Number(p) || 0.1))
+          Math.max(0.1, Math.min(1, Number(p) || 0.1)),
         );
         if (normalized.length > 0) setPeaks(normalized);
         if (typeof data.duration === "number" && data.duration > 0) {
@@ -63,7 +63,7 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
     const canvas = canvasRef.current;
     const section = sectionRef.current;
     if (!canvas || !section) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -112,16 +112,18 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
     resize();
     window.addEventListener("resize", resize);
 
+    const updateMotion = () => {
+      window.cancelAnimationFrame(rafId);
+      if (motion.matches) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      else if (visible) rafId = window.requestAnimationFrame(draw);
+    };
+    motion.addEventListener("change", updateMotion);
     const io = new IntersectionObserver(
       ([entry]) => {
         visible = Boolean(entry?.isIntersecting);
-        if (visible) {
-          rafId = window.requestAnimationFrame(draw);
-        } else {
-          window.cancelAnimationFrame(rafId);
-        }
+        updateMotion();
       },
-      { threshold: 0.05 }
+      { threshold: 0.05 },
     );
     io.observe(section);
 
@@ -129,6 +131,7 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
       visible = false;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      motion.removeEventListener("change", updateMotion);
       io.disconnect();
     };
   }, []);
@@ -139,12 +142,13 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
     try {
       if (audio.paused) {
         onAudioPlay();
+        audio.loop = false;
         await audio.play();
       } else {
         audio.pause();
       }
     } catch {
-      setHasError(true);
+      if (audio.error) setHasError(true);
     }
   };
 
@@ -159,7 +163,9 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
     setCurrentTime(next);
   };
 
-  const handleWaveformKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleWaveformKeyDown = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
     const audio = audioRef.current;
     if (!audio || !duration) return;
     if (event.key === "ArrowRight") {
@@ -211,7 +217,7 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
 
       <div className="soundtrack-inner">
         <header className="section-head">
-          <p className="world-tag">07 · Original Soundtrack</p>
+          <p className="world-tag">Original Soundtrack</p>
           <h2 className="section-title" id="soundtrack-heading">
             {release.soundtrackTitle}
           </h2>
@@ -241,6 +247,10 @@ export function Soundtrack({ audioRef, onAudioPlay }: SoundtrackProps) {
 
           <div className="score-panel">
             <audio
+              onVolumeChange={(e) => {
+                setVolume(e.currentTarget.volume);
+                setIsMuted(e.currentTarget.muted);
+              }}
               ref={audioRef}
               src={release.audioUrl ?? undefined}
               preload="metadata"
