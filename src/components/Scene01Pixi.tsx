@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import {
   Application,
   Assets,
@@ -12,7 +12,7 @@ import {
 type Scene01PixiProps = {
   /** Normalized scroll progress within Scene 01 [0..1]. */
   localProgressRef: React.MutableRefObject<number>;
-  /** Fires once WebGL scene & textures are mounted and rendering. */
+  /** Fires once when WebGL scene & textures are ready. */
   onReady?: () => void;
 };
 
@@ -34,66 +34,6 @@ type Firefly = {
   drift: number;
 };
 
-type RailPoint = { x: number; y: number; gauge: number };
-
-/**
- * Exact steel-rail centerline & gauge width measured directly from
- * `public/assets/layers/scene-01/bg-plate-clean.webp` (1344 x 756 px).
- * Converted to centered sprite-local coords inside `bgContainer` so the
- * locomotive and carriage stay sub-pixel locked to the rails at EVERY
- * scroll depth, camera angle, and viewport aspect ratio.
- */
-const RAIL_IMG_W = 1344;
-const RAIL_IMG_H = 756;
-const RAIL_POINTS: readonly RailPoint[] = [
-  { x: 560, y: 438, gauge: 20 }, // deep vanishing mist entry
-  { x: 607, y: 450, gauge: 30 }, // valley exit
-  { x: 706, y: 475, gauge: 40 }, // distant right bend
-  { x: 768, y: 500, gauge: 56 }, // station platform curve apex
-  { x: 772, y: 530, gauge: 80 }, // passing station steps
-  { x: 748, y: 565, gauge: 112 }, // sweeping forward-left
-  { x: 704, y: 605, gauge: 164 }, // approaching foreground
-  { x: 637, y: 650, gauge: 234 }, // foreground bend
-];
-
-/** Smooth Catmull-Rom spline evaluator over measured rail control points. */
-function sampleRail(t: number): { x: number; y: number; gauge: number; angle: number } {
-  const clamped = Math.max(0, Math.min(1, t));
-  const n = RAIL_POINTS.length - 1;
-  const f = clamped * n;
-  const i = Math.min(n - 1, Math.floor(f));
-  const u = f - i;
-
-  const p0 = RAIL_POINTS[Math.max(0, i - 1)];
-  const p1 = RAIL_POINTS[i];
-  const p2 = RAIL_POINTS[Math.min(n, i + 1)];
-  const p3 = RAIL_POINTS[Math.min(n, i + 2)];
-
-  const u2 = u * u;
-  const u3 = u2 * u;
-
-  const cr = (a: number, b: number, c: number, d: number) =>
-    0.5 *
-    (2 * b +
-      (-a + c) * u +
-      (2 * a - 5 * b + 4 * c - d) * u2 +
-      (-a + 3 * b - 3 * c + d) * u3);
-
-  const crDeriv = (a: number, b: number, c: number, d: number) =>
-    0.5 *
-    (-a +
-      c +
-      2 * (2 * a - 5 * b + 4 * c - d) * u +
-      3 * (-a + 3 * b - 3 * c + d) * u2);
-
-  const x = cr(p0.x, p1.x, p2.x, p3.x);
-  const y = cr(p0.y, p1.y, p2.y, p3.y);
-  const gauge = Math.max(16, cr(p0.gauge, p1.gauge, p2.gauge, p3.gauge));
-  const dx = crDeriv(p0.x, p1.x, p2.x, p3.x);
-  const dy = crDeriv(p0.y, p1.y, p2.y, p3.y);
-  return { x, y, gauge, angle: Math.atan2(dy, dx) };
-}
-
 function createRadialTexture(
   size: number,
   stops: Array<[number, string]>,
@@ -111,19 +51,24 @@ function createRadialTexture(
 }
 
 /**
- * Real-time 2.5D animated PixiJS/WebGL scene for Scene 01: The Last Train.
+ * Real-time 2.5D animated PixiJS/WebGL opening scene (Scene 01: The Last Train).
  *
- * Key architecture guarantees:
- * - Articulated locomotive & separate passenger carriage are parented DIRECTLY
- *   inside the same coordinate space as `bgSprite`, using the exact measured
- *   Catmull-Rom rail centerline so wheels stay sub-pixel locked to the steel
- *   rails at every scroll position, aspect ratio, and camera parallax offset.
- * - Independent continuous animation even when scrolling stops: Sora breathing,
- *   scarf wind ripple, hair sway, coat hem flutter, lantern flicker & ground pool,
- *   drifting clouds, twinkling stars, valley mist, steam puffs, and fireflies.
+ * Stability guarantees:
+ * - Wrapped in `React.memo` and stores `onReady` in a ref so scrolling or parent
+ *   state updates can NEVER destroy, recreate, or flicker the WebGL canvas.
+ * - Uses `backgroundAlpha: 0` and only fades in once all textures are decoded.
+ * - Instead of pasting a mismatched broadside train sprite onto receding rails,
+ *   the approaching phantom train appears naturally as a warm crescent headlamp,
+ *   volumetric beam, steel-rail light reflection, and drifting steam rising from
+ *   the distant valley bend — matching the exact perspective of the track.
  */
-export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
+export const Scene01Pixi = memo(function Scene01Pixi({
+  localProgressRef,
+  onReady,
+}: Scene01PixiProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -167,10 +112,8 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
       host.innerHTML = "";
       host.appendChild(pixi.canvas);
 
-      const [bgTex, locoTex, coachTex, soraTex] = await Promise.all([
+      const [bgTex, soraTex] = await Promise.all([
         Assets.load<Texture>("/assets/layers/scene-01/bg-plate-clean.webp"),
-        Assets.load<Texture>("/assets/layers/scene-01/locomotive.png"),
-        Assets.load<Texture>("/assets/layers/scene-01/carriage.png"),
         Assets.load<Texture>("/assets/layers/scene-01/sora-sprite.png"),
       ]);
 
@@ -185,33 +128,36 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
         [1, "rgba(130, 158, 200, 0)"],
       ]);
       const steamTex = createRadialTexture(128, [
-        [0, "rgba(232, 240, 255, 0.36)"],
-        [0.5, "rgba(188, 208, 236, 0.14)"],
+        [0, "rgba(232, 240, 255, 0.32)"],
+        [0.5, "rgba(188, 208, 236, 0.12)"],
         [1, "rgba(188, 208, 236, 0)"],
       ]);
       const lanternTex = createRadialTexture(256, [
-        [0, "rgba(255, 224, 150, 0.85)"],
-        [0.25, "rgba(244, 178, 86, 0.42)"],
+        [0, "rgba(255, 224, 150, 0.90)"],
+        [0.25, "rgba(244, 178, 86, 0.44)"],
         [0.65, "rgba(244, 160, 64, 0.10)"],
         [1, "rgba(244, 160, 64, 0)"],
       ]);
       const groundGlowTex = createRadialTexture(256, [
-        [0, "rgba(255, 198, 108, 0.32)"],
-        [0.5, "rgba(244, 168, 74, 0.10)"],
+        [0, "rgba(255, 198, 108, 0.34)"],
+        [0.5, "rgba(244, 168, 74, 0.11)"],
         [1, "rgba(244, 168, 74, 0)"],
       ]);
       const beamTex = createRadialTexture(256, [
-        [0, "rgba(255, 236, 176, 0.56)"],
-        [0.35, "rgba(255, 214, 130, 0.18)"],
+        [0, "rgba(255, 240, 190, 0.58)"],
+        [0.4, "rgba(255, 214, 130, 0.18)"],
         [1, "rgba(255, 214, 130, 0)"],
       ]);
 
       const STAGE_W = 1600;
       const STAGE_H = 900;
+      const RAIL_IMG_W = 1344;
+      const RAIL_IMG_H = 756;
+
       const world = new Container();
       pixi.stage.addChild(world);
 
-      // ---- Layer 0: Clean background plate + LOCKED rail coordinate group ----
+      // ---- Layer 0: Clean high-res background plate + track-locked light FX ----
       const bgContainer = new Container();
       bgContainer.position.set(STAGE_W * 0.5, STAGE_H * 0.5);
       const bgBaseScale = Math.max(STAGE_W / bgTex.width, STAGE_H / bgTex.height) * 1.06;
@@ -221,13 +167,12 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
       bgSprite.anchor.set(0.5);
       bgContainer.addChild(bgSprite);
 
-      // Convert measured image px (0..1344, 0..756) to bgContainer local coords (-672..672, -378..378)
       const toRailLocal = (px: number, py: number) => ({
         x: px - RAIL_IMG_W * 0.5,
         y: py - RAIL_IMG_H * 0.5,
       });
 
-      // Warm station lamp flicker anchored directly to station window coords
+      // Warm rural station window flicker
       const stLocal = toRailLocal(1038, 392);
       const stationGlow = new Sprite(lanternTex);
       stationGlow.anchor.set(0.5);
@@ -237,59 +182,30 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
       stationGlow.blendMode = "add";
       bgContainer.addChild(stationGlow);
 
-      // ---- Articulated Train (parented inside bgContainer -> ZERO rail drift!) ----
-      const railTrainContainer = new Container();
-      bgContainer.addChild(railTrainContainer);
+      // Perspective-accurate approaching phantom train light along the distant bend
+      // (locked inside bgContainer -> zero rail drift at every scroll/aspect ratio!)
+      const trainLightGroup = new Container();
+      const headlampHalo = new Sprite(lanternTex);
+      headlampHalo.anchor.set(0.5);
+      headlampHalo.blendMode = "add";
+      trainLightGroup.addChild(headlampHalo);
 
+      const headlampCore = new Graphics();
+      headlampCore.circle(0, 0, 5.5).fill({ color: 0xfff3cc, alpha: 0.96 });
+      trainLightGroup.addChild(headlampCore);
+
+      const railReflect = new Sprite(beamTex);
+      railReflect.anchor.set(0.5, 0.08);
+      railReflect.scale.set(0.6, 1.35);
+      railReflect.alpha = 0.42;
+      railReflect.blendMode = "add";
+      trainLightGroup.addChild(railReflect);
+
+      bgContainer.addChild(trainLightGroup);
+
+      // Rising pale steam plume drifting above the distant railway bend
       const steamLayer = new Container();
-      railTrainContainer.addChild(steamLayer);
-
-      // Grounded rail contact shadows (under carriage & locomotive)
-      const coachShadow = new Graphics();
-      coachShadow.ellipse(0, 0, 120, 16).fill({ color: 0x050914, alpha: 0.58 });
-      railTrainContainer.addChild(coachShadow);
-
-      const locoShadow = new Graphics();
-      locoShadow.ellipse(0, 0, 155, 22).fill({ color: 0x050914, alpha: 0.64 });
-      railTrainContainer.addChild(locoShadow);
-
-      // Separate articulated passenger carriage (drawn behind locomotive when rounding curve)
-      const coachGroup = new Container();
-      const coachSprite = new Sprite(coachTex);
-      // Anchor at wheel bottom-center so wheels sit directly ON the steel rails
-      coachSprite.anchor.set(0.5, 0.9);
-      coachSprite.tint = 0xc9d7ee;
-      coachGroup.addChild(coachSprite);
-      railTrainContainer.addChild(coachGroup);
-
-      // Separate locomotive
-      const locoGroup = new Container();
-      const locoSprite = new Sprite(locoTex);
-      // Anchor at driving-wheel contact line
-      locoSprite.anchor.set(0.5, 0.89);
-      locoSprite.tint = 0xcfdbf0;
-      locoGroup.addChild(locoSprite);
-
-      // Crescent headlamp glow + soft volumetric beam forward-left along rails
-      const headlampGlow = new Sprite(lanternTex);
-      headlampGlow.anchor.set(0.5);
-      headlampGlow.position.set(-locoTex.width * 0.34, -locoTex.height * 0.45);
-      headlampGlow.scale.set(0.85);
-      headlampGlow.blendMode = "add";
-      locoGroup.addChild(headlampGlow);
-
-      const beam = new Sprite(beamTex);
-      beam.anchor.set(0.92, 0.5);
-      beam.position.set(-locoTex.width * 0.35, -locoTex.height * 0.42);
-      beam.scale.set(2.1, 0.56);
-      beam.rotation = -0.1;
-      beam.alpha = 0.48;
-      beam.blendMode = "add";
-      locoGroup.addChild(beam);
-
-      railTrainContainer.addChild(locoGroup);
-
-      // Steam puffs trailing from locomotive smokestack (in rail-local coordinates)
+      bgContainer.addChild(steamLayer);
       const puffs: Puff[] = [];
       for (let i = 0; i < 12; i++) {
         const s = new Sprite(steamTex);
@@ -298,17 +214,17 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
         steamLayer.addChild(s);
         puffs.push({
           sprite: s,
-          age: (i / 12) * 3.4,
-          life: 3.1 + Math.random() * 0.9,
-          vx: 10 + Math.random() * 8,
-          vy: -(20 + Math.random() * 14),
-          baseScale: 0.25 + Math.random() * 0.2,
+          age: (i / 12) * 4.2,
+          life: 3.8 + Math.random() * 1.1,
+          vx: -8 - Math.random() * 8,
+          vy: -(16 + Math.random() * 12),
+          baseScale: 0.22 + Math.random() * 0.22,
         });
       }
 
       world.addChild(bgContainer);
 
-      // ---- Layer 1: Independent drifting sky wisps & twinkling stars ----
+      // ---- Layer 1: Independent drifting sky clouds & twinkling stars ----
       const skyFx = new Container();
       const stars: Array<{ g: Graphics; phase: number; speed: number; a: number }> = [];
       for (let i = 0; i < 24; i++) {
@@ -351,7 +267,7 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
       }
       world.addChild(mistLayer);
 
-      // ---- Layer 3: Sora (MeshPlane with real-time vertex deformation) ----
+      // ---- Layer 3: Sora (MeshPlane with real-time vertex animation) ----
       const soraLayer = new Container();
       const shadow = new Graphics();
       shadow.ellipse(0, 0, 92, 16).fill({ color: 0x050914, alpha: 0.52 });
@@ -440,77 +356,41 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
         const py = reducedMotion ? 0 : pointer.sy;
         const t = reducedMotion ? 0 : elapsed;
 
-        // 1. Virtual 2.5D camera (background + rail-locked train move TOGETHER!)
+        // 1. Virtual 2.5D camera
         bgContainer.position.set(
           STAGE_W * 0.5 - px * 12,
           STAGE_H * 0.5 - py * 5 - smoothScroll * 14,
         );
         bgContainer.scale.set(bgBaseScale * (1 + smoothScroll * 0.04));
 
-        // 2. Articulated curved-rail positioning from EXACT measured rail spline!
-        // `locoS` smoothly advances from 0.20 (distant station bend) to 0.78 (sweeping foreground)
-        const locoS = 0.22 + smoothScroll * 0.56;
-        const coachS = Math.max(0.02, locoS - 0.105);
+        // 2. Approaching headlamp light gliding smoothly down the vanishing-point bend
+        const lightX = 612 + smoothScroll * 138;
+        const lightY = 446 + smoothScroll * 42;
+        const lightPos = toRailLocal(lightX, lightY);
+        const pulse = 0.85 + 0.15 * Math.sin(t * 2.8);
+        const lScale = 0.35 + smoothScroll * 0.55;
 
-        const locoPt = sampleRail(locoS);
-        const coachPt = sampleRail(coachS);
+        trainLightGroup.position.set(lightPos.x, lightPos.y);
+        headlampHalo.scale.set(lScale * pulse);
+        headlampHalo.alpha = (0.35 + smoothScroll * 0.45) * pulse;
+        headlampCore.scale.set(0.55 + smoothScroll * 0.75);
+        railReflect.scale.set(0.32 + smoothScroll * 0.55, 0.8 + smoothScroll * 1.1);
+        railReflect.alpha = (0.18 + smoothScroll * 0.32) * pulse;
+        railReflect.rotation = 0.18 - smoothScroll * 0.25;
 
-        const locoLocal = toRailLocal(locoPt.x, locoPt.y);
-        const coachLocal = toRailLocal(coachPt.x, coachPt.y);
-
-        // True perspective scale matched directly to the measured rail gauge width!
-        const locoScale = (locoPt.gauge / 215) * 0.78;
-        const coachScale = (coachPt.gauge / 215) * 0.72;
-
-        // Mild tangent tilt clamped gently so the locomotive hugs the curve naturally
-        // without rolling sideways unrealistically.
-        const locoTilt = Math.max(-0.08, Math.min(0.08, Math.sin(locoPt.angle) * 0.06));
-        const coachTilt = Math.max(-0.07, Math.min(0.07, Math.sin(coachPt.angle) * 0.055));
-
-        const bob = Math.sin(t * 4.4) * 0.55;
-        const trainAlpha = Math.min(1, 0.72 + smoothScroll * 0.45);
-
-        // Position locomotive
-        locoGroup.position.set(locoLocal.x, locoLocal.y + bob);
-        locoGroup.scale.set(locoScale);
-        locoGroup.rotation = locoTilt;
-        locoGroup.alpha = trainAlpha;
-        locoShadow.position.set(locoLocal.x, locoLocal.y + 3);
-        locoShadow.scale.set(locoScale * 1.15, locoScale * 0.85);
-        locoShadow.alpha = 0.58 * trainAlpha;
-
-        // Position articulated passenger carriage slightly behind on the curve
-        coachGroup.position.set(coachLocal.x, coachLocal.y + bob * 0.8);
-        coachGroup.scale.set(coachScale);
-        coachGroup.rotation = coachTilt;
-        coachGroup.alpha = trainAlpha * 0.96;
-        coachShadow.position.set(coachLocal.x, coachLocal.y + 2);
-        coachShadow.scale.set(coachScale * 1.05, coachScale * 0.8);
-        coachShadow.alpha = 0.5 * trainAlpha;
-
-        // Headlamp pulse
-        headlampGlow.alpha = 0.65 + 0.18 * Math.sin(t * 3.4);
-        beam.alpha = 0.36 + 0.1 * Math.sin(t * 2.7);
-
-        // Steam puffs anchored to locomotive smokestack in rail-local space
-        const stackX = locoLocal.x - locoTex.width * 0.25 * locoScale;
-        const stackY = locoLocal.y - locoTex.height * 0.85 * locoScale;
+        // Trailing steam plume drifting gently upward from behind the station bend
         for (const pf of puffs) {
           pf.age += dt;
-          if (pf.age > pf.life) {
-            pf.age = 0;
-          }
-          const lifeR = pf.age / pf.life;
-          pf.sprite.x = stackX + pf.vx * pf.age * 1.15 + Math.sin(t * 1.4 + pf.baseScale * 10) * 4;
-          pf.sprite.y = stackY + pf.vy * pf.age * 1.05;
-          pf.sprite.scale.set(pf.baseScale * (locoScale / 0.28) * (0.5 + lifeR * 1.7));
-          pf.sprite.alpha = Math.sin(lifeR * Math.PI) * 0.28 * trainAlpha;
+          if (pf.age > pf.life) pf.age = 0;
+          const r = pf.age / pf.life;
+          pf.sprite.x = lightPos.x + pf.vx * pf.age + Math.sin(t * 1.2 + pf.baseScale * 10) * 6;
+          pf.sprite.y = lightPos.y - 14 + pf.vy * pf.age;
+          pf.sprite.scale.set(pf.baseScale * (0.6 + r * 1.7));
+          pf.sprite.alpha = Math.sin(r * Math.PI) * (0.2 + smoothScroll * 0.16);
         }
 
-        // Station window gentle flicker
         stationGlow.alpha = 0.32 + 0.1 * Math.sin(t * 2.1) + 0.04 * Math.sin(t * 7.3);
 
-        // Sky clouds & stars
         skyFx.position.set(-px * 8, -py * 4);
         for (const st of stars) {
           st.g.alpha = st.a * (0.55 + 0.45 * Math.sin(t * st.speed + st.phase));
@@ -519,14 +399,13 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
           cl.s.x = ((cl.baseX + t * cl.vx) % (STAGE_W + 640)) - 320;
         }
 
-        // Valley mist
         mistLayer.position.set(-px * 26, -py * 6);
         for (const m of mists) {
           m.s.x = ((m.offset + t * m.speed) % (STAGE_W + 640)) - 320;
           m.s.y = m.y + Math.sin(t * 0.4 + m.offset * 0.01) * 4;
         }
 
-        // Sora — grounded on left-foreground beside the curved track
+        // 3. Sora — grounded on left-foreground beside the track
         const soraScale = 0.56 + smoothScroll * 0.05;
         const soraX = STAGE_W * (0.31 - smoothScroll * 0.02) - px * 28;
         const soraY = STAGE_H * (0.915 + smoothScroll * 0.012) - py * 5;
@@ -535,7 +414,6 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
         shadow.scale.set(soraScale * 1.55);
         shadow.position.set(-4, -10 * soraScale);
 
-        // Real-time MeshPlane vertex deformation
         const verts = posBuffer.data as Float32Array;
         for (let i = 0; i < verts.length; i += 2) {
           const rx = restVerts[i];
@@ -598,7 +476,7 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
         if (!reported) {
           reported = true;
           pixi.canvas.style.opacity = "1";
-          onReady?.();
+          onReadyRef.current?.();
         }
       };
 
@@ -615,7 +493,7 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
         app = null;
       }
     };
-  }, [localProgressRef, onReady]);
+  }, [localProgressRef]);
 
   return (
     <div
@@ -624,4 +502,4 @@ export function Scene01Pixi({ localProgressRef, onReady }: Scene01PixiProps) {
       aria-hidden="true"
     />
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { filmSequences, sequenceRanges } from "../config/filmSequences";
 import { Scene01Pixi } from "./Scene01Pixi";
 
@@ -27,7 +27,7 @@ type CinemaStageProps = {
  *      thrashing — media `preload` stays stable and progressive `.load()` is triggered
  *      imperatively once per scene as the viewer approaches.
  */
-export function CinemaStage({
+export const CinemaStage = memo(function CinemaStage({
   progressRef,
   backdropDimRef,
   onInitialReady,
@@ -67,7 +67,7 @@ export function CinemaStage({
     };
   }, []);
 
-  const markReady = (idx: number) => {
+  const markReady = useCallback((idx: number) => {
     videoReadyRef.current[idx] = true;
     const video = videoRefs.current[idx];
     if (video) {
@@ -77,7 +77,9 @@ export function CinemaStage({
       initialReportedRef.current = true;
       onInitialReady?.();
     }
-  };
+  }, [onInitialReady]);
+
+  const handleScene01Ready = useCallback(() => markReady(0), [markReady]);
 
   // Safety release so loader never traps users on slow networks
   useEffect(() => {
@@ -269,7 +271,7 @@ export function CinemaStage({
                 />
                 <Scene01Pixi
                   localProgressRef={scene01LocalRef}
-                  onReady={() => markReady(0)}
+                  onReady={handleScene01Ready}
                 />
               </>
             ) : (
@@ -313,4 +315,4 @@ export function CinemaStage({
       <div className="cinema-release-veil" ref={veilRef} />
     </div>
   );
-}
+});
