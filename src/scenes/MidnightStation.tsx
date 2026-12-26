@@ -57,16 +57,6 @@ function StationArt() {
   );
 }
 
-function DoorFace() {
-  return (
-    <svg className="etch" viewBox="0 0 120 240" aria-hidden="true">
-      <circle cx="60" cy="78" r="22" fill="none" stroke="#e6c98a" strokeWidth="1.4" />
-      <path d="M60 56a22 22 0 0 1 0 44" fill="#e6c98a" opacity="0.85" />
-      <path d="M28 132h64M34 148h52M40 164h40" stroke="#e6c98a" strokeWidth="1.2" opacity="0.75" />
-    </svg>
-  );
-}
-
 export function MidnightStation() {
   const rootRef = useRef<HTMLElement>(null);
 
@@ -75,14 +65,10 @@ export function MidnightStation() {
     if (!root) return;
     return mountScrub(root, (tl) => {
       if (release.scenes.station) {
-        tl.fromTo(".plate-station", { scale: 1.0, xPercent: 0 }, { scale: 1.1, xPercent: -2, duration: 0.56 }, 0);
+        tl.fromTo(".plate-station", { scale: 1.0, xPercent: 0 }, { scale: 1.08, xPercent: -1.5, duration: 1 }, 0);
       } else {
         tl.fromTo(".train", { xPercent: -118 }, { xPercent: 0, duration: 0.5 }, 0);
       }
-      tl.fromTo(".portal", { autoAlpha: 0, scale: 0.34 }, { autoAlpha: 1, scale: 0.42, duration: 0.1 }, 0.44);
-      tl.to(".portal", { scale: 2.9, duration: 0.46 }, 0.54);
-      tl.to(".door-left", { xPercent: -125, duration: 0.4 }, 0.58);
-      tl.to(".door-right", { xPercent: 125, duration: 0.4 }, 0.58);
     });
   }, []);
 
@@ -128,16 +114,6 @@ export function MidnightStation() {
           </>
         )}
         <div className="mist" aria-hidden="true" />
-        <div className="portal" aria-hidden="true">
-          <div className="portal-interior" />
-          <div className="door door-left">
-            <DoorFace />
-          </div>
-          <div className="door door-right">
-            <DoorFace />
-          </div>
-          <div className="portal-frame" />
-        </div>
       </div>
     </section>
   );
