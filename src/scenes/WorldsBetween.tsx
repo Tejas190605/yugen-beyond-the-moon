@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Plate } from "../components/Plate";
-import { release } from "../config/release";
+import { CinematicVideoStage } from "../components/CinematicVideoStage";
+import { cinematicClips } from "../config/cinematic";
 import { mountScrub } from "../lib/gsap";
 
 function AmbientCanvas({ mode }: { mode: "bubbles" | "petals" | "clouds" }) {
@@ -146,7 +146,11 @@ export function WorldsBetween() {
       >
         <div className="stage">
           <div className="world-plate plate-sea">
-            <Plate src={release.scenes.underwater} />
+            <CinematicVideoStage
+              clip={cinematicClips["04-underwater"]}
+              triggerRef={seaRef}
+              objectPosition="54% 48%"
+            />
           </div>
           <div className="world-wash world-wash--sea" aria-hidden="true" />
           <AmbientCanvas mode="bubbles" />
@@ -166,7 +170,11 @@ export function WorldsBetween() {
       >
         <div className="stage">
           <div className="world-plate plate-sakura">
-            <Plate src={release.scenes.sakura} />
+            <CinematicVideoStage
+              clip={cinematicClips["05-sakura"]}
+              triggerRef={sakuraRef}
+              objectPosition="52% 48%"
+            />
           </div>
           <div className="world-wash world-wash--sakura" aria-hidden="true" />
           <AmbientCanvas mode="petals" />
@@ -186,7 +194,11 @@ export function WorldsBetween() {
       >
         <div className="stage">
           <div className="world-plate plate-islands">
-            <Plate src={release.scenes.islands} />
+            <CinematicVideoStage
+              clip={cinematicClips["06-islands"]}
+              triggerRef={islandsRef}
+              objectPosition="52% 50%"
+            />
           </div>
           <div className="world-wash world-wash--islands" aria-hidden="true" />
           <AmbientCanvas mode="clouds" />

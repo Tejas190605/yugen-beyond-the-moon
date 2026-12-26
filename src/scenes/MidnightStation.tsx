@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { Starfield } from "../art/Starfield";
 import { Train } from "../art/Train";
+import { CinematicVideoStage } from "../components/CinematicVideoStage";
+import { cinematicClips } from "../config/cinematic";
 import { Plate } from "../components/Plate";
 import { release } from "../config/release";
 import { mountScrub } from "../lib/gsap";
@@ -94,7 +96,15 @@ export function MidnightStation() {
     >
       <div className="stage stage-station">
         <div className="plate-station" style={{ position: "absolute", inset: 0 }}>
-          <Plate src={release.scenes.station} />
+          {release.scenes.station ? (
+            <CinematicVideoStage
+              clip={cinematicClips["02-station"]}
+              triggerRef={rootRef}
+              objectPosition="46% 52%"
+            />
+          ) : (
+            <Plate src={release.scenes.station} />
+          )}
         </div>
         {release.scenes.station ? null : (
           <>

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
-import { Plate } from "../components/Plate";
+import { CinematicVideoStage } from "../components/CinematicVideoStage";
+import { cinematicClips } from "../config/cinematic";
 import { Starfield } from "../art/Starfield";
-import { release } from "../config/release";
 import { mountScrub } from "../lib/gsap";
 
 export function BeyondTheMoon() {
@@ -25,7 +25,11 @@ export function BeyondTheMoon() {
     >
       <div className="stage">
         <div className="world-plate plate-observatory">
-          <Plate src={release.scenes.observatory} />
+          <CinematicVideoStage
+            clip={cinematicClips["07-observatory"]}
+            triggerRef={rootRef}
+            objectPosition="54% 42%"
+          />
         </div>
         <Starfield density={45} />
         <div className="world-wash world-wash--moon" aria-hidden="true" />

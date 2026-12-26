@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { CinematicVideoStage } from "../components/CinematicVideoStage";
+import { cinematicClips } from "../config/cinematic";
 import { release } from "../config/release";
 
 export function ReturnSunrise() {
@@ -38,12 +40,10 @@ export function ReturnSunrise() {
       aria-labelledby="return-heading"
     >
       {release.scenes.sunrise && (
-        <img
-          className="scene-bg-plate plate-sunrise"
-          src={release.scenes.sunrise.desktop}
+        <CinematicVideoStage
+          clip={cinematicClips["08-return"]}
+          objectPosition="36% 42%"
           alt="Sora standing in a misty sunrise meadow watching the phantom train Tsukikage recede along the golden ridge"
-          loading="lazy"
-          decoding="async"
         />
       )}
       <div className="return-wash" aria-hidden="true" />

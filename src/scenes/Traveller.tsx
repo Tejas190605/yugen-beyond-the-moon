@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { SeatedSora } from "../art/Sora";
+import { CinematicVideoStage } from "../components/CinematicVideoStage";
+import { cinematicClips } from "../config/cinematic";
 import { Plate, filmLabel } from "../components/Plate";
 import { release } from "../config/release";
 import { mountScrub } from "../lib/gsap";
@@ -9,7 +11,14 @@ export function CarriageWorld({ children }: { children?: ReactNode }) {
   return (
     <div className="stage stage-carriage">
       <div className="plate-carriage" style={{ position: "absolute", inset: 0 }}>
-        <Plate src={release.scenes.carriage} />
+        {release.scenes.carriage ? (
+          <CinematicVideoStage
+            clip={cinematicClips["03-carriage"]}
+            objectPosition="62% 36%"
+          />
+        ) : (
+          <Plate src={release.scenes.carriage} />
+        )}
       </div>
       {release.scenes.carriage ? null : (
         <>

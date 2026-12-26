@@ -133,7 +133,7 @@ export function Invitation() {
         <div className="plate-invite" style={{ position: "absolute", inset: 0 }}>
           {release.scenes.invitation ? (
             <CinematicVideoStage
-              clip={cinematicClips["01-invitation-idle"]}
+              clip={cinematicClips["01-invitation"]}
               triggerRef={rootRef}
               objectPosition="42% 50%"
               priority

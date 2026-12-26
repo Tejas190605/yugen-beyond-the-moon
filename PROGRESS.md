@@ -1,42 +1,31 @@
 # YŪGEN progress
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
-## Current status
+## Final Release Status (Branch `cinematic-video-v3`)
 
-All **8 scenes** of **YŪGEN — Beyond the Moon (`幽玄`)** are now implemented and built cleanly in `C:\Yugen`:
-- Canonical reference sheets (**Sora**, **Tsukikage No. 09**).
-- **11 unique theatrical anime WebP plates** (`01`, `02`, `03`, `04A`, `04B`, `04C`, `05`, `06 cinema`, `06 poster`, `07 album`, `08 sunrise`) + downloadable `yugen-poster.jpg`.
-- **48.0s Animated Concept Teaser MP4** (`yugen-teaser.mp4`, `1280×720`, H.264 `yuv420p`, AAC `160 kbps`, `+faststart`, `7.59 MB`).
-- **48.0s Original Procedural Score MP3** (`yugen-score.mp3`, stereo `44100 Hz`, `160 kbps`, `938.8 KB`) + **96-bin real RMS waveform JSON** (`yugen-waveform.json`).
-- Mutual audio exclusion between Scene 06 trailer player and Scene 07 soundtrack player.
-- Open Graph / Twitter Card metadata in `index.html` and full project documentation in `README.md`.
+- **All 8 real AI-animated clips** generated via Google Flow (**Omni 1.2 Flash**, `16:9`, `720p`, `168 / 800` credits used, **`632` remaining**), trimmed cleanly, and encoded as short-GOP scroll-scrubbing MP4s (`-g 6 -keyint_min 6 -sc_threshold 0 -an -movflags +faststart`).
+- **Total real animated footage:** **`53.88s`** across all 8 scenes.
+- **Official Concept Teaser (`yugen-teaser-v2.mp4`):** **`48.0s`**, **`13.93 MB`**, edited from all 8 real animated clips with crossfades synced to our procedural D♭ major score (`yugen-score.mp3`). Old slideshow `yugen-teaser.mp4` removed.
+- **Build:** `tsc --noEmit && vite build` **PASS** (`0` errors; `index.js` `104.71 kB` gzip, `index.css` `7.07 kB` gzip).
+- **Secret scan:** Clean (`0` exposed credentials).
+- **GitHub:** Requires `gh auth refresh -h github.com` (keyring token expired for `Tejas190605`).
+- **Vercel:** Deploying live via authenticated CLI (`tejas190605`).
 
-## Generated & Optimized Assets (`C:\Yugen\public\assets\`)
-| File | Dimensions / Specs | Size |
-| :--- | :---: | :---: |
-| `references/ref-sora-sheet.webp` | `1344×756` | `59.8 KB` |
-| `references/ref-train-sheet.webp` | `1344×756` | `99.9 KB` |
-| `scenes/scene-01-invitation.webp` | `1600×900` | `130.5 KB` |
-| `scenes/scene-02-station.webp` | `1600×900` | `190.2 KB` |
-| `scenes/scene-03-carriage.webp` | `1600×900` | `151.4 KB` |
-| `scenes/scene-04a-underwater.webp` | `1600×900` | `170.3 KB` |
-| `scenes/scene-04b-sakura.webp` | `1600×900` | `231.1 KB` |
-| `scenes/scene-04c-islands.webp` | `1600×900` | `198.8 KB` |
-| `scenes/scene-05-observatory.webp` | `1600×900` | `133.5 KB` |
-| `scenes/scene-06-cinema.webp` | `1600×900` | `195.1 KB` |
-| `scenes/scene-06-poster.webp` | `900×1350` | `166.5 KB` |
-| `scenes/yugen-poster.jpg` | `1200×1800` | `495.3 KB` |
-| `scenes/scene-07-album.webp` | `1024×1024` | `143.8 KB` |
-| `scenes/scene-08-sunrise.webp` | `1600×900` | `172.2 KB` |
-| `video/yugen-teaser.mp4` | `1280×720 · 48s · H.264/AAC +faststart` | `7.59 MB` |
-| `audio/yugen-score.mp3` | `44100 Hz · 160 kbps · 48s` | `938.8 KB` |
-| `audio/yugen-waveform.json` | `96 RMS peaks` | — |
+## Clips (`C:\Yugen\public\assets\cinematic\`)
+| File | Size | Duration | Mode |
+| :--- | :---: | :---: | :---: |
+| `01-invitation.mp4` | `2.26 MB` | `5.88s` | `idle-loop` |
+| `02-station.mp4` | `2.90 MB` | `8.00s` | `scroll-scrub` |
+| `03-carriage.mp4` | `2.90 MB` | `8.00s` | `scroll-scrub` |
+| `04-underwater.mp4` | `2.79 MB` | `6.00s` | `scroll-scrub` |
+| `05-sakura.mp4` | `2.96 MB` | `6.00s` | `scroll-scrub` |
+| `06-islands.mp4` | `2.70 MB` | `6.00s` | `scroll-scrub` |
+| `07-observatory.mp4` | `3.06 MB` | `8.00s` | `scroll-scrub` |
+| `08-return.mp4` | `2.63 MB` | `6.00s` | `idle-loop` |
 
-## Build Verification
-- `npx tsc --noEmit && npm run build`: **PASS** (`0` errors; `index.js` `103.92 kB` gzip, `index.css` `7.01 kB` gzip).
-
-## Known Honest Limitations
-- No dedicated `9:16` mobile-cropped plates yet; narrow portrait phones frame the desktop `16:9` plates using tuned `object-position` values.
-- Scene 03 carriage window moon is a crescent while Scenes 01 and 05 feature a full moon.
-- Concept teaser is animated stills with crossfades & Ken Burns motion, honestly labeled as *Animated Concept Teaser*.
+## Honest Limitations
+- Google Flow visible watermark is enabled and required in this region.
+- Clip 01 starts at `2.1s` (cleanly trimmed locally to remove initial turnaround-sheet morph).
+- Native video clips are `16:9` (`1280×720`); mobile portrait frames them using tuned `object-position`.
+- Chromium QA pass interrupted by overnight server restart; re-run post-deploy verification on live URL.
